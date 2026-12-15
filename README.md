@@ -87,7 +87,7 @@ er klargjort (`vercel.json`, region `cdg1` (Paris) nær Supabase-prosjektet i eu
    `APP_URL` (den offentlige adressen), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
    `SUPABASE_STORAGE_BUCKET`, `NOTIFY_EMAIL`. Marker nøkler og passord som *Sensitive*.
 3. **Vercel → Settings → Deployment Protection:** slå av *Vercel Authentication* for produksjon.
-   Ellers møter kundene en Vercel-innlogging i stedet for prislisten. Kundelenken (32 byte tilfeldig
+   Ellers møter kundene en Vercel-innlogging i stedet for prislisten. Kundelenken (16 byte tilfeldig
    token) er tilgangsbeskyttelsen. Innhold beskyttes av `noindex` og `no-store`.
 4. **Administratorer og innlogging:** I drift (når `SUPABASE_URL` og en publisert/anon-nøkkel finnes) sjekkes
    passordet hos **Supabase Auth**. Hvem som er administrator bestemmes av tabellen `AdminUser`
@@ -128,7 +128,7 @@ filer. Kunder får bildet via en tilgangskontrollert rute som videresender til e
   slik at samme e-post ikke sendes to ganger. Antall feilede e-poster vises som rødt merke i menyen.
   Kundens adresse er *Reply-To*, aldri avsender. Kvittering til kunden sendes maks tre ganger i døgnet per
   adresse (teamet varsles uansett), slik at skjemaet ikke kan brukes til å sende tekst til vilkårlige adresser.
-- **Tilgang:** tokens er 32 tilfeldige byte, lagres som SHA-256-hash (pluss kryptert kopi til
+- **Tilgang:** tokens er 16 tilfeldige byte (128 bit, 22 tegn), lagres som SHA-256-hash (pluss kryptert kopi til
   «Kopier lenke»). Ugyldig, deaktivert og upublisert lenke gir samme nøytrale 404-side. Bilder serveres
   bare via tilgangskontrollerte ruter, og en kundelenke får bare bilder fra egen publiserte versjon.
   Admin bruker HttpOnly-sesjonscookie (SameSite=Lax, Secure i produksjon), scrypt-hashet passord,
