@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { assetsBelongToCustomer, duplicateCustomer, publish, saveDraft } from "@/server/customers";
-import { MAX_GALLERY, contentImageIds, contentSchema, parseContent, remapImageIds } from "@/lib/content";
+import { MAX_GALLERY, canonical, contentImageIds, focusPosition, contentSchema, parseContent, remapImageIds } from "@/lib/content";
 import { saveUpload } from "@/server/media";
 import { GET as customerMedia } from "@/app/k/[token]/media/[assetId]/route";
 import { makePublished, PNG_1X1 } from "./helpers";
@@ -23,9 +23,23 @@ describe("flere bilder i innholdet", () => {
     expect(contentImageIds(old)).toEqual([]);
   });
 
+  it("fokuspunkt: standard er litt over midten, eget punkt styrer beskjæringen, og ugyldige verdier avvises", () => {
+    const old = contentSchema.parse({ heroImageId: "h", packages: [{ id: "p1", imageId: "b" }], gallery: [{ id: "g1", imageId: "a" }] });
+    expect(old.heroImageFocus).toBeNull();
+    expect(old.packages[0].imageFocus).toBeNull();
+    expect(focusPosition(old.gallery[0].focus)).toBe("50% 35%");
+    const set = contentSchema.parse({ gallery: [{ id: "g1", imageId: "a", focus: { x: 70, y: 12 } }] });
+    expect(focusPosition(set.gallery[0].focus)).toBe("70% 12%");
+    expect(canonical(set)).not.toBe(canonical(contentSchema.parse({ gallery: [{ id: "g1", imageId: "a" }] })));
+    for (const bad of [{ x: -1, y: 5 }, { x: 5, y: 101 }, { x: "5", y: 5 }, { x: 5 }]) {
+      expect(() => contentSchema.parse({ gallery: [{ id: "g1", imageId: "a", focus: bad }] })).toThrow();
+    }
+  });
+
   it("galleribilder uten bildetekst (lagret før bildetekster fantes) får tom tekst", () => {
     const c = contentSchema.parse({ gallery: [{ id: "g1", imageId: "img1", alt: "x" }] });
     expect(c.gallery[0].caption).toBe("");
+    expect(c.gallery[0].focus).toBeNull();
     expect(() => contentSchema.parse({ gallery: [{ id: "g1", imageId: "i", caption: "x".repeat(121) }] })).toThrow();
   });
 
@@ -77,7 +91,7 @@ describe("flere bilder i innholdet", () => {
     const other = await upload(b.customer.id, "annen.png");
 
     const draft = parseContent((await db.customerDraft.findUniqueOrThrow({ where: { customerId: a.customer.id } })).content);
-    draft.gallery = [{ id: "g1", imageId: gal, alt: "Fra en konferanse", caption: "" }];
+    draft.gallery = [{ id: "g1", imageId: gal, alt: "Fra en konferanse", caption: "", focus: null }];
     draft.packages[0].imageId = pkg;
     await saveDraft(a.customer.id, "Galleri A", draft);
 
@@ -100,7 +114,7 @@ describe("flere bilder i innholdet", () => {
     const pkg = await upload(src.customer.id, "pkg.png");
     const draft = parseContent((await db.customerDraft.findUniqueOrThrow({ where: { customerId: src.customer.id } })).content);
     draft.heroImageId = hero;
-    draft.gallery = [{ id: "g1", imageId: gal, alt: "", caption: "" }];
+    draft.gallery = [{ id: "g1", imageId: gal, alt: "", caption: "", focus: null }];
     draft.packages[1].imageId = pkg;
     await saveDraft(src.customer.id, "Kopi-kilde", draft);
 

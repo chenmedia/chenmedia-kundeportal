@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AddonContent, Content, DEFAULT_CTA, DEFAULT_GALLERY_TITLE, MAX_GALLERY, MAX_PACKAGES, PackageContent, addonBasis, addonBasisLabels, newId } from "@/lib/content";
+import { AddonContent, Content, DEFAULT_CTA, DEFAULT_FOCUS, Focus, focusPosition, DEFAULT_GALLERY_TITLE, MAX_GALLERY, MAX_PACKAGES, PackageContent, addonBasis, addonBasisLabels, newId } from "@/lib/content";
 import { saveDraftAction } from "@/app/admin/actions";
 import { formatKr, parseKroner } from "@/lib/format";
 import { useEditorState } from "./EditorState";
@@ -53,6 +53,51 @@ function ImageSelect({ id, label, value, assets, onChange, noneLabel }: { id: st
           <option value="">{noneLabel}</option>
           {assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Velger fokuspunkt: klikk (eller dra) på det viktigste i bildet. Ruten til høyre viser hvordan bildet beskjæres.
+ * Kan også styres med piltastene når bildet har fokus.
+ */
+function FocusPicker({ id, imageId, value, onChange, ratio }: { id: string; imageId: string; value: Focus; onChange: (f: Focus) => void; ratio: string }) {
+  const f = value ?? DEFAULT_FOCUS;
+  const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+  const setFrom = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    onChange({ x: clamp(((e.clientX - r.left) / r.width) * 100), y: clamp(((e.clientY - r.top) / r.height) * 100) });
+  };
+  const keys: Record<string, [number, number]> = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] };
+  return (
+    <div>
+      <p id={`${id}-l`} className="field-label">Fokuspunkt</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div
+          role="slider" tabIndex={0} aria-labelledby={`${id}-l`} aria-describedby={`${id}-h`}
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={f.y} aria-valuetext={`${f.x} % fra venstre, ${f.y} % fra toppen`}
+          className="relative inline-block cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-line"
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setFrom(e); }}
+          onPointerMove={(e) => { if (e.buttons === 1) setFrom(e); }}
+          onKeyDown={(e) => { const d = keys[e.key]; if (!d) return; e.preventDefault(); onChange({ x: clamp(f.x + d[0]), y: clamp(f.y + d[1]) }); }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/admin/media/${imageId}`} alt="" draggable={false} className="block max-h-44 w-auto max-w-full" />
+          <span aria-hidden="true" className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent shadow-[0_0_0_1px_rgba(0,0,0,.6)]" style={{ left: `${f.x}%`, top: `${f.y}%` }} />
+        </div>
+        <div className="grid gap-1">
+          <div className="relative w-28 overflow-hidden rounded-lg border border-line bg-ink" style={{ aspectRatio: ratio }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/admin/media/${imageId}`} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focusPosition(value) }} />
+          </div>
+          <span className="text-xs text-muted">Slik beskjæres det</span>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <p id={`${id}-h`} className="field-hint !mt-0">Klikk på det viktigste i bildet, for eksempel et ansikt. {value ? "" : "Nå brukes standard (litt over midten)."}</p>
+        {value && <button type="button" className="btn btn-outline btn-sm" onClick={() => onChange(null)}>Tilbake til standard</button>}
       </div>
     </div>
   );
@@ -283,15 +328,14 @@ export function DraftEditor(props: {
           <h3 className="title">Eventbilde øverst</h3>
           <div>
             <label htmlFor="hero" className="field-label">Eventbilde på kundesiden</label>
-            <select id="hero" className="input" value={c.heroImageId ?? ""} onChange={(e) => patch({ heroImageId: e.target.value || null })}>
+            <select id="hero" className="input" value={c.heroImageId ?? ""} onChange={(e) => patch({ heroImageId: e.target.value || null, heroImageFocus: null })}>
               <option value="">Ingen (plassholder)</option>
               {assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </div>
           {c.heroImageId && (
             <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/admin/media/${c.heroImageId}`} alt="Valgt eventbilde" className="rounded-2xl border border-line max-h-56 w-auto" />
+              <FocusPicker id="hero-focus" imageId={c.heroImageId} value={c.heroImageFocus} onChange={(f) => patch({ heroImageFocus: f })} ratio="4 / 3" />
               <Text id="hero-alt" label="Alternativtekst" value={c.heroImageAlt} max={200} onChange={(v) => patch({ heroImageAlt: v })} hint="Beskriv hva bildet viser, for skjermlesere." />
             </>
           )}
@@ -308,7 +352,8 @@ export function DraftEditor(props: {
           {c.gallery.map((g, i) => (
             <fieldset key={g.id} className="border border-line rounded-2xl p-4 grid gap-3">
               <legend className="title px-2">Galleribilde {i + 1}</legend>
-              <ImageSelect id={`g${i}-img`} label="Bilde" value={g.imageId} assets={assets} noneLabel="Velg bilde" onChange={(v) => v && patchGallery(i, { imageId: v })} />
+              <ImageSelect id={`g${i}-img`} label="Bilde" value={g.imageId} assets={assets} noneLabel="Velg bilde" onChange={(v) => v && v !== g.imageId && patchGallery(i, { imageId: v, focus: null })} />
+              <FocusPicker id={`g${i}-focus`} imageId={g.imageId} value={g.focus} onChange={(f) => patchGallery(i, { focus: f })} ratio="4 / 3" />
               <Text id={`g${i}-cap`} label="Bildetekst (vises i galleriet)" value={g.caption} max={120} onChange={(v) => patchGallery(i, { caption: v })} hint="F.eks. «Summer Party 2026 · 4 timer». Valgfritt." />
               <Text id={`g${i}-alt`} label="Beskrivelse av bildet" value={g.alt} max={200} onChange={(v) => patchGallery(i, { alt: v })} hint="For skjermlesere. La stå tom hvis bildet bare er pynt." />
               <RowButtons i={i} len={c.gallery.length} what={`galleribilde ${i + 1}`}
@@ -317,7 +362,7 @@ export function DraftEditor(props: {
             </fieldset>
           ))}
           <button type="button" className="btn btn-outline btn-sm self-start" disabled={c.gallery.length >= MAX_GALLERY || assets.length === 0}
-            onClick={() => patch({ gallery: [...c.gallery, { id: newId("gal"), imageId: assets[0].id, alt: "", caption: "" }] })}>
+            onClick={() => patch({ gallery: [...c.gallery, { id: newId("gal"), imageId: assets[0].id, alt: "", caption: "", focus: null }] })}>
             + Legg til galleribilde
           </button>
           {assets.length === 0 && <p className="field-hint">Last opp bilder først.</p>}
@@ -347,9 +392,10 @@ export function DraftEditor(props: {
             <Text id={`p${i}-note`} label="Forklaring til pris" value={p.priceNote} max={300} onChange={(v) => patchPkg(i, { priceNote: v })} hint="Påkrevd for fra-pris hvis beskrivelse mangler." />
             <Text id={`p${i}-desc`} label="Kort beskrivelse" area value={p.description} max={500} onChange={(v) => patchPkg(i, { description: v })} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <ImageSelect id={`p${i}-photo`} label="Bilde på pakkekortet (valgfritt)" value={p.imageId} assets={assets} noneLabel="Ingen" onChange={(v) => patchPkg(i, { imageId: v })} />
+              <ImageSelect id={`p${i}-photo`} label="Bilde på pakkekortet (valgfritt)" value={p.imageId} assets={assets} noneLabel="Ingen" onChange={(v) => patchPkg(i, { imageId: v, imageFocus: null })} />
               {p.imageId && <Text id={`p${i}-photo-alt`} label="Beskrivelse av pakkebildet" value={p.imageAlt} max={200} onChange={(v) => patchPkg(i, { imageAlt: v })} hint="For skjermlesere. La stå tom hvis bildet bare er pynt." />}
             </div>
+            {p.imageId && <FocusPicker id={`p${i}-focus`} imageId={p.imageId} value={p.imageFocus} onChange={(f) => patchPkg(i, { imageFocus: f })} ratio="3 / 2" />}
             <div className="grid gap-4 sm:grid-cols-2">
               <Text id={`p${i}-cov`} label="Dekningstid" value={p.coverage} max={120} onChange={(v) => patchPkg(i, { coverage: v })} hint="F.eks. «Inntil 2 timer fotografering»" />
               <Text id={`p${i}-img`} label="Bildeantall" value={p.images} max={120} onChange={(v) => patchPkg(i, { images: v })} hint="F.eks. «Inntil 20 høyoppløselige ferdig redigerte bilder»" />
@@ -362,7 +408,7 @@ export function DraftEditor(props: {
           </fieldset>
         ))}
         <button type="button" className="btn btn-outline btn-sm self-start" disabled={c.packages.length >= MAX_PACKAGES}
-          onClick={() => patch({ packages: [...c.packages, { id: newId("pkg"), name: "", priceType: "fixed", priceOre: null, priceNote: "", description: "", coverage: "", images: "", usage: "", delivery: "", custom: false, imageId: null, imageAlt: "" }] })}>
+          onClick={() => patch({ packages: [...c.packages, { id: newId("pkg"), name: "", priceType: "fixed", priceOre: null, priceNote: "", description: "", coverage: "", images: "", usage: "", delivery: "", custom: false, imageId: null, imageAlt: "", imageFocus: null }] })}>
           + Legg til pakke
         </button>
         {c.packages.length >= MAX_PACKAGES && <p className="field-hint">Maks {MAX_PACKAGES} pakker per kundeside.</p>}

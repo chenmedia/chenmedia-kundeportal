@@ -366,6 +366,13 @@ test("admin legger inn galleri og pakkebilde, kunden ser dem, og utskriften skju
   await page.getByLabel("Bildetekst (vises i galleriet)").first().fill("Summer Party 2026 · 4 timer");
   await page.getByLabel("Bildetekst (vises i galleriet)").nth(1).fill("Mingling etter programmet");
   await page.getByLabel("Overskrift (valgfritt)").fill("Fra tidligere arrangementer");
+  // Fokuspunkt: første galleribilde flyttes med piltastene, det andre beholder standard
+  const focus = page.getByRole("group", { name: "Galleribilde 1" }).getByRole("slider", { name: "Fokuspunkt" });
+  await focus.focus();
+  await focus.press("ArrowUp");
+  await focus.press("ArrowUp");
+  await focus.press("ArrowRight");
+  await expect(focus).toHaveAttribute("aria-valuetext", "55 % fra venstre, 25 % fra toppen");
   await page.getByLabel("Bilde på pakkekortet (valgfritt)").first().selectOption({ label: "galleri-1.png" });
   await page.getByLabel("Beskrivelse av pakkebildet").fill("Fotograf i arbeid");
 
@@ -381,6 +388,8 @@ test("admin legger inn galleri og pakkebilde, kunden ser dem, og utskriften skju
   const gallery = cust.locator("#galleri");
   await expect(gallery.getByRole("img", { name: "Foredrag på scenen" })).toBeVisible();
   await expect(gallery.getByRole("img", { name: "Mingling etter programmet" })).toBeVisible();
+  await expect(gallery.getByRole("img", { name: "Foredrag på scenen" })).toHaveCSS("object-position", "55% 25%");
+  await expect(gallery.getByRole("img", { name: "Mingling etter programmet" })).toHaveCSS("object-position", "50% 35%");
   // Bildetekster vises i galleriet, og klikk åpner bildet stort med piltaster og Esc
   await expect(gallery.locator(".gallery-caption", { hasText: "Summer Party 2026 · 4 timer" })).toBeVisible();
   const lightbox = cust.getByRole("dialog", { name: "Bildevisning" });

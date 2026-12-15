@@ -1,5 +1,5 @@
 import type { Content, PackageContent } from "@/lib/content";
-import { DEFAULT_CTA, DEFAULT_GALLERY_TITLE, DEFAULT_INTRO, mailtoHref } from "@/lib/content";
+import { DEFAULT_CTA, DEFAULT_GALLERY_TITLE, DEFAULT_INTRO, focusPosition, mailtoHref } from "@/lib/content";
 import { formatAddonPrice, formatDate, formatPackagePrice } from "@/lib/format";
 import { Logo } from "./Logo";
 import { InquiryForm } from "./InquiryForm";
@@ -49,7 +49,7 @@ function PackageCard({ p, index, mediaUrl }: { p: PackageContent; index: number;
       {p.imageId && (
         <div className="pkg-image relative aspect-[3/2] bg-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaUrl(p.imageId)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={mediaUrl(p.imageId)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focusPosition(p.imageFocus) }} />
         </div>
       )}
       <div className="pkg-body p-6 md:p-7 flex flex-col flex-1">
@@ -122,7 +122,7 @@ export function CustomerPage(props: CustomerPageProps) {
             <div className="hero-media relative aspect-[16/9] lg:aspect-[4/3] rounded-[28px] overflow-hidden border border-line bg-ink">
               {hero ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={hero} fetchPriority="high" alt={content.heroImageAlt || `Bilde fra et event fotografert av Chen Media for ${customerName}`} className="absolute inset-0 h-full w-full object-cover" />
+                <img src={hero} fetchPriority="high" alt={content.heroImageAlt || `Bilde fra et event fotografert av Chen Media for ${customerName}`} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focusPosition(content.heroImageFocus) }} />
               ) : (
                 <div role="img" aria-label="Plassholder for eventbilde" className="absolute inset-0">
                   {/* Krusedullen: stor og beskåret i hjørnet, 100 % hvit */}
@@ -161,7 +161,7 @@ export function CustomerPage(props: CustomerPageProps) {
         {/* Bilder fra oppdrag */}
         {content.gallery.length > 0 && (
           <Gallery
-            items={content.gallery.map((g) => ({ id: g.id, src: props.mediaUrl(g.imageId), alt: g.alt, caption: g.caption }))}
+            items={content.gallery.map((g) => ({ id: g.id, src: props.mediaUrl(g.imageId), alt: g.alt, caption: g.caption, position: focusPosition(g.focus) }))}
             title={content.galleryTitle || DEFAULT_GALLERY_TITLE}
           />
         )}
