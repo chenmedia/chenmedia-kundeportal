@@ -66,6 +66,7 @@ npm run dev                 # http://localhost:3000
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Brukes av seed / `admin:create`. Ingen hardkodet passord finnes. |
 | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | Aktiverer ekte e-post via Resend. Tomt = lokal utboks. |
 | `HUBSPOT_*` | Overføring av forespørsler til HubSpot, se «HubSpot». Tomt = av. |
+| `EMAIL_REPLY_TO` | Adressen kunden svarer til: Reply-To på kvitteringen og adressen i teksten. Trengs når `EMAIL_FROM` ikke har innboks (f.eks. `noreply@booking.chenmedia.no`). Tomt = varseladressen. |
 | `NOTIFY_EMAIL` | Mottaker av varsel om nye forespørsler (faller ellers tilbake til kontakt-e-posten på kundesiden). |
 | `SEED_DEMO_INQUIRIES` | `1` legger inn to eksempelforespørsler ved seed. |
 
