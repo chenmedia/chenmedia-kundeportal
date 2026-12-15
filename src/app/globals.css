@@ -134,6 +134,7 @@ table.tbl th, table.tbl td { padding: 12px 6px; border-bottom: 1px solid var(--c
 /* Pakkekort deler rader med naboene (subgrid). Avstand mellom kortrader ligger som marg, siden radene ikke kan ha gap. */
 .pkg-grid > .pkg-card { display: grid; grid-template-rows: subgrid; grid-row: span 6; margin-bottom: 16px; }
 .pkg-grid { margin-bottom: -16px; }
+.pkg-card > div:empty { padding: 0; }
 .steps > li + li { border-top: 1px solid var(--color-line); }
 .pkg-custom { background: color-mix(in srgb, var(--color-paper) 55%, var(--color-cream)); }
 p, li, dd { text-wrap: pretty; }
@@ -204,7 +205,7 @@ dialog.request-dialog::backdrop { background: rgba(17,17,17,.6); backdrop-filter
   .preview-shell > .bg-cream { background: none !important; }
 
   .wrap { max-width: none !important; padding-left: 0 !important; padding-right: 0 !important; }
-  section { padding-top: 4.5mm !important; padding-bottom: 0 !important; }
+  section { padding-top: 3.5mm !important; padding-bottom: 0 !important; }
   h1, h2, h3 { break-after: avoid; }
   a, .break-all { word-break: normal !important; overflow-wrap: anywhere; }
   .card { box-shadow: none !important; border-radius: 5mm !important; }
@@ -221,33 +222,43 @@ dialog.request-dialog::backdrop { background: rgba(17,17,17,.6); backdrop-filter
   #hero .ingress { font-size: 9.5pt !important; margin-top: 3mm !important; max-width: none !important; }
   .hero-media { aspect-ratio: auto !important; height: 33mm; border: 0 !important; border-radius: 6mm !important; }
   .hero-media .display { font-size: 14pt !important; left: 5mm !important; bottom: 5mm !important; }
-  #hero dl { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; margin-top: 5mm !important; }
-  #hero dl .fact { padding: 2.5mm 5mm !important; }
-  #hero dl .fact + .fact { border-top: 0 !important; border-left: 1px solid var(--color-line) !important; }
-  #hero dl dd { font-size: 11pt !important; margin-top: 0.5mm !important; }
+  .hero-facts { display: flex !important; gap: 8mm !important; margin-top: 3mm !important; padding-top: 2.5mm !important; }
+  .hero-facts dd { font-size: 9.5pt !important; margin-top: 0.5mm !important; }
 
-  /* Pakker: tre kort side om side */
+  /* Pakker: faste pakker side om side, skreddersydd som bred flate under */
   .packages-section > div:first-child { display: flex !important; break-after: avoid; }
   .packages-section > div:first-child > p { max-width: 70mm !important; font-size: 8pt !important; }
-  #pakker > ul { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 4mm !important; margin-top: 4mm !important; }
-  /* Ett og to kort fyller bredden, fire blir 2 × 2 (ikke 3 + 1) */
-  #pakker > ul:has(> li:only-child) { grid-template-columns: 1fr !important; }
-  #pakker > ul:has(> li:nth-child(2):last-child), #pakker > ul:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr) !important; }
-  .pkg-card { display: block !important; overflow: visible !important; break-inside: avoid; transform: none !important; }
-  .pkg-body { display: block !important; padding: 4.5mm !important; }
+  .pkg-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 0 4mm !important; margin: 3.5mm 0 -3mm !important; }
+  /* Ett og to kort fyller bredden, fire står på én rad */
+  .pkg-grid:has(> li:only-child) { grid-template-columns: 1fr !important; }
+  .pkg-grid:has(> li:nth-child(2):last-child) { grid-template-columns: repeat(2, 1fr) !important; }
+  .pkg-grid:has(> li:nth-child(4):last-child) { grid-template-columns: repeat(4, 1fr) !important; gap: 0 3mm !important; }
+  .pkg-card { overflow: visible !important; break-inside: avoid; transform: none !important; margin-bottom: 3mm !important; }
+  .pkg-card > div { padding: 0 4mm !important; }
+  .pkg-card > .pkg-head { padding-top: 4mm !important; }
+  .pkg-card > div:empty { padding: 0 !important; }
+  /* Bilderaden må bli stående (uten høyde), ellers forskyves radene i kort som har bilde */
+  .pkg-card > .pkg-image { display: block !important; height: 0 !important; aspect-ratio: auto !important; padding: 0 !important; visibility: hidden; overflow: hidden; }
+  .pkg-card > div:nth-child(n+3) { padding-top: 2.5mm !important; }
+  .pkg-card > div:last-of-type, .pkg-card > div:nth-last-child(2) { padding-bottom: 3.5mm !important; }
+  .pkg-desc { padding-top: 2.5mm !important; }
+  .pkg-card .text-sm { font-size: 7.5pt !important; margin-top: 2mm !important; }
+  .pkg-custom { display: grid !important; grid-template-columns: 1fr 1.2fr 34mm !important; gap: 6mm !important; align-items: center; padding: 3mm 5mm !important; border-radius: 5mm !important; break-inside: avoid; }
+  .pkg-grid + ul { margin-top: 3mm !important; }
+  .pkg-custom .pkg-desc { margin-top: 1.5mm !important; padding-top: 0 !important; }
+  .pkg-custom h3 { font-size: 11pt !important; }
+  .pkg-custom .text-sm { font-size: 7.5pt !important; }
   .pkg-head h3 { font-size: 12pt !important; }
-  .pkg-price { margin: 3mm 0 0 !important; padding: 2.5mm 0 0 !important; }
-  .pkg-price .title { font-size: 20pt !important; margin-top: 1mm !important; }
-  .pkg-price p { font-size: 8pt !important; margin-top: 1mm !important; }
-  .pkg-desc { margin: 2.5mm 0 0 !important; font-size: 8.5pt !important; }
-  .pkg-incl { margin: 3mm 0 0 !important; font-size: 8.5pt !important; }
+  .pkg-price .title { font-size: 17pt !important; margin-top: 1mm !important; }
+  .pkg-desc { font-size: 8pt !important; }
+  .pkg-incl { font-size: 8pt !important; }
   .pkg-incl > li + li { margin-top: 1.5mm !important; }
   .pkg-incl li { gap: 2mm !important; }
   .pkg-incl svg { height: 3.5mm !important; width: 3.5mm !important; margin-top: 0.5mm !important; }
 
   /* Tillegg (hvitt kort) og praktisk (svart flate) */
   .addons-section { display: grid !important; grid-template-columns: 3fr 2fr !important; gap: 4mm !important; align-items: stretch; }
-  .addons-card, .practical-card { grid-column: auto !important; min-width: 0; break-inside: avoid; padding: 4.5mm !important; }
+  .addons-card, .practical-card { grid-column: auto !important; min-width: 0; break-inside: avoid; padding: 4mm !important; }
   .addons-card:only-child, .practical-card:only-child { grid-column: 1 / -1 !important; }
   .practical-card { border-radius: 5mm !important; }
   .addons-card .tbl { margin-top: 2mm !important; font-size: 8.5pt !important; }
@@ -261,8 +272,8 @@ dialog.request-dialog::backdrop { background: rgba(17,17,17,.6); backdrop-filter
   .practical-card > p:last-of-type { font-size: 7.5pt !important; margin-top: 4mm !important; }
 
   /* Bunn: svart felt med logo, kontakt og versjon */
-  .site-footer { margin-top: 4.5mm; border-radius: 5mm; break-inside: avoid; }
-  .footer-grid { grid-template-columns: 1fr 1.4fr !important; gap: 8mm !important; padding: 4mm 6mm !important; }
+  .site-footer { margin-top: 3.5mm; border-radius: 5mm; break-inside: avoid; }
+  .footer-grid { grid-template-columns: 1fr 1.4fr !important; gap: 8mm !important; padding: 3.5mm 6mm !important; }
   .footer-brand img { height: 9mm !important; }
   .site-footer p, .site-footer a { font-size: 8.5pt !important; }
   .site-footer .eyebrow { font-size: 6.5pt !important; }
