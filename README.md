@@ -134,6 +134,13 @@ filer. Kunder får bildet via en tilgangskontrollert rute som videresender til e
   Admin bruker HttpOnly-sesjonscookie (SameSite=Lax, Secure i produksjon), scrypt-hashet passord,
   begrensning av innloggingsforsøk og skjemainnsending, honeypot-felt, `Referrer-Policy: no-referrer`,
   `Cache-Control: private, no-store` og `noindex`. Ingen analyse eller sporing.
+- **Kort lenke med tilgangskode (valgfritt per kunde):** under «Kort lenke med kode» i admin kan kunden få en adresse
+  som er lett å huske (`/kundenavn`) og en kode på åtte tegn. Lenken alene viser bare kodefeltet, uten kundenavn,
+  pakker eller priser, så den er trygg å videresende. Koden tastes én gang og huskes i nettleseren i 90 dager
+  (HttpOnly-informasjonskapsel, signert og bundet til kunden og gjeldende kode). «Lag ny kode» stenger alle som brukte
+  den gamle. Når kort lenke er på, sender den lange lenken videre dit, og bilder og skjema krever også koden.
+  Gjetting stoppes av 8 forsøk per IP per 15 minutter og 200 per kunde per time. Koden er felles for kunden: vi vet
+  ikke hvem som ser siden, og en som får både lenke og kode, kommer inn.
 - **Vern mot spam og masseutsending:** en forespørsel utløser e-post og en deal i HubSpot, så innsending har flere tak:
   10 forsøk per IP og lenke per 10 minutter, 20 nye forespørsler per kundelenke i døgnet (uavhengig av IP), 3 kvitteringer
   per mottakeradresse og 100 kvitteringer totalt i døgnet. Samme henvendelse kan ikke sendes to ganger: er alt likt en

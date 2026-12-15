@@ -6,6 +6,7 @@ import { allow, clientIp } from "@/server/rate-limit";
 import { sameOrigin } from "@/server/admin-auth";
 import { sha256 } from "@/server/crypto";
 import { resolvePublished } from "@/server/customers";
+import { codeGateOpen } from "@/server/customer-access";
 import { logError } from "@/server/log";
 import { processCrmSync } from "@/server/hubspot";
 
@@ -28,7 +29,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
   // Ukjent, deaktivert eller upublisert lenke gir samme 404 som siden, og skriver ingenting i rate-limit-tabellen
   // (ellers kunne tilfeldige tokens fylle den).
-  if (!(await resolvePublished(token))) return NextResponse.json({ ok: false, error: "unavailable" }, { status: 404 });
+  // Det samme gjelder en kunde med tilgangskode når koden ikke er tastet i denne nettleseren.
+  const pub = await resolvePublished(token);
+  if (!pub || !codeGateOpen(pub, req.headers.get("cookie"))) return NextResponse.json({ ok: false, error: "unavailable" }, { status: 404 });
 
   const ip = clientIp(req.headers);
   if (!(await allow(`inq:${ip}:${sha256(token).slice(0, 16)}`, 10, 10 * 60))) {

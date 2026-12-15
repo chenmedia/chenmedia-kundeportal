@@ -567,3 +567,76 @@ test("admin: gjenopprett versjon som utkast, og vern mot samtidige endringer", a
   await expect(page.getByText("Utkastet er lagret.").first()).toBeVisible();
   await expect(page.getByText(/lagret av noen andre/)).toHaveCount(0);
 });
+
+test("kort lenke med tilgangskode: lenken alene viser ingenting, koden gir tilgang, og ny kode stenger gamle økter", async ({ page, browser }) => {
+  const longLink = await obosLink();
+  await adminLogin(page);
+  await page.getByRole("link", { name: "Åpne OBOS" }).click();
+  await page.getByLabel("Adresse").fill("fotoavtale-test");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Slå på kort lenke" }).click();
+  await expect(page.getByText("Kort lenke er slått på. Send kunden lenken og koden.")).toBeVisible();
+  await expect(page.getByLabel("Kort lenke", { exact: true })).toHaveValue(`${E2E_ENV.APP_URL}/fotoavtale-test`);
+  const code = await page.getByLabel("Tilgangskode").inputValue();
+  expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  // Videresendt lenke i en nettleser som aldri har tastet koden: ingen priser eller kundenavn, heller ikke i HTML-en
+  const ctx = await browser.newContext();
+  const cust = await ctx.newPage();
+  const res = await cust.goto("/fotoavtale-test");
+  expect(res!.status()).toBe(200);
+  await expect(cust.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+  const html = await cust.content();
+  expect(html).not.toMatch(/OBOS/i);
+  expect(html).not.toMatch(/6\s?000/);
+
+  // Den lange lenken gir heller ikke tilgang alene
+  await cust.goto(longLink);
+  await expect(cust).toHaveURL(/\/fotoavtale-test$/);
+  await expect(cust.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+
+  // Feil kode avvises, riktig kode (skrevet med små bokstaver og uten bindestrek) gir tilgang
+  await cust.getByLabel("Tilgangskode").fill("AAAA-AAAA");
+  await cust.getByRole("button", { name: "Vis pakker og priser" }).click();
+  await expect(cust.getByText("Koden stemmer ikke. Sjekk at du har skrevet den riktig.")).toBeVisible();
+  await cust.getByLabel("Tilgangskode").fill(code.toLowerCase().replace("-", ""));
+  await cust.getByRole("button", { name: "Vis pakker og priser" }).click();
+  await expect(cust.getByRole("heading", { level: 1 })).toHaveText(/Eventfotografering for OBOS/i);
+
+  // Koden huskes, også via den lange lenken, og skjemaet virker
+  await cust.reload();
+  await expect(cust.getByRole("heading", { level: 1 })).toHaveText(/Eventfotografering for OBOS/i);
+  await cust.getByTestId("open-form").click();
+  await cust.getByLabel("Pakke", { exact: true }).selectOption("other");
+  await cust.getByLabel("Arrangementets navn eller type").fill("Kort lenke-test");
+  await cust.getByLabel("Dato er ikke avklart").check();
+  await cust.getByLabel("Sted er ikke avklart").check();
+  await cust.getByLabel("Beskrivelse av behovet").fill("Tester innsending via kort lenke.");
+  await cust.getByLabel("Kontaktperson").fill("Kort Lenke");
+  await cust.getByLabel("E-post", { exact: true }).fill("kort@example.com");
+  await cust.getByRole("button", { name: "Send forespørsel" }).click();
+  await expect(cust.getByText("Takk! Vi har mottatt forespørselen din.")).toBeVisible();
+
+  // En annen nettleser må fortsatt taste koden
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/fotoavtale-test");
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+
+  // Ny kode i admin stenger de som brukte den gamle
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Lag ny kode" }).click();
+  await expect(page.getByText("Ny kode er laget. Den gamle koden virker ikke lenger.")).toBeVisible();
+  await expect(page.getByLabel("Tilgangskode")).not.toHaveValue(code);
+  await cust.reload();
+  await expect(cust.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+
+  // Slått av: den korte lenken gir nøytral 404, og den lange virker alene igjen
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Slå av kort lenke" }).click();
+  await expect(page.getByText("Kort lenke er slått av.")).toBeVisible();
+  const gone = await other.goto("/fotoavtale-test");
+  expect(gone!.status()).toBe(404);
+  await expect(other.getByText("Denne kundesiden er ikke tilgjengelig. Kontakt Chen Media.")).toBeVisible();
+  await other.goto(longLink);
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText(/Eventfotografering for OBOS/i);
+});
