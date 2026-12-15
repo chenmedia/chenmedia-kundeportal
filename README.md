@@ -134,6 +134,10 @@ filer. Kunder får bildet via en tilgangskontrollert rute som videresender til e
   Admin bruker HttpOnly-sesjonscookie (SameSite=Lax, Secure i produksjon), scrypt-hashet passord,
   begrensning av innloggingsforsøk og skjemainnsending, honeypot-felt, `Referrer-Policy: no-referrer`,
   `Cache-Control: private, no-store` og `noindex`. Ingen analyse eller sporing.
+- **Vern mot spam og masseutsending:** en forespørsel utløser e-post og en deal i HubSpot, så innsending har flere tak:
+  10 forsøk per IP og lenke per 10 minutter, 20 nye forespørsler per kundelenke i døgnet (uavhengig av IP), 3 kvitteringer
+  per mottakeradresse og 100 kvitteringer totalt i døgnet. Samme innhold fra samme avsender innen 10 minutter regnes som
+  samme forespørsel (ingen ny e-post eller deal). Når et tak slår inn, logges `inquiry.limit` (uten personopplysninger).
 
 ## Tester og kontroller
 

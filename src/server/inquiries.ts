@@ -7,10 +7,25 @@ import { resolvePublished } from "./customers";
 import { buildEmails, notifyAddress, processInquiryJobs } from "./email";
 import { archiveDeals, gdprDeleteContact, hubspotConfigured } from "./hubspot";
 import { InquiryInput, InquirySnapshot, OTHER_PACKAGE } from "@/lib/inquiry";
+import { logError } from "./log";
+
+/**
+ * Vern mot spam, feilutløsning og masseutsending. Hver forespørsel utløser e-post (kvittering og teamvarsel) og en deal
+ * i HubSpot, så antallet må ha et tak som ikke avhenger av IP-adressen (den kan byttes).
+ */
+/** Samme innhold fra samme avsender innen dette vinduet regnes som samme forespørsel (dobbelttrykk, ny innlasting, «tilbake»). */
+const DUPLICATE_WINDOW_MS = 10 * 60_000;
+/** Maks nye forespørsler per kundelenke i døgnet. En kunde sender sjelden mer enn et par; en lekket lenke kan ikke brukes til flom. */
+const LINK_DAILY_LIMIT = 20;
+/** Maks kvitteringer per mottakeradresse i døgnet. */
+const RECEIPT_RECIPIENT_DAILY_LIMIT = 3;
+/** Maks kvitteringer totalt i døgnet, på tvers av alle kunder. Beskytter avsenderdomenet og e-postkvoten. */
+const RECEIPT_GLOBAL_DAILY_LIMIT = 100;
+const DAY_SEC = 24 * 3600;
 
 export type SubmitResult =
   | { ok: true; inquiryId: string; reference: string; packageName: string; eventName: string; eventDate: string | null; duplicate: boolean }
-  | { ok: false; code: "UNAVAILABLE" | "STALE_VERSION" | "PACKAGE_GONE"; currentVersionId?: string };
+  | { ok: false; code: "UNAVAILABLE" | "STALE_VERSION" | "PACKAGE_GONE" | "LIMIT"; currentVersionId?: string };
 
 export async function submitInquiry(args: {
   token: string;
@@ -40,6 +55,33 @@ export async function submitInquiry(args: {
   const pkg = i.packageId === OTHER_PACKAGE ? null : pub.content.packages.find((p) => p.id === i.packageId) ?? null;
   if (i.packageId !== OTHER_PACKAGE && !pkg) return { ok: false, code: "PACKAGE_GONE", currentVersionId: pub.version.id };
 
+  // Feilutløsning: samme innhold fra samme avsender rett etterpå (ny nøkkel etter ny innlasting eller «tilbake») gir ikke
+  // en ny forespørsel, nye e-poster eller ny deal. Kunden får kvitteringen for den første.
+  const repeat = await db.inquiry.findFirst({
+    where: {
+      customerId: pub.customerId,
+      createdAt: { gt: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
+      packageId: pkg ? pkg.id : OTHER_PACKAGE,
+      eventName: i.eventName,
+      eventDate: i.dateUnknown ? null : i.eventDate,
+      description: i.description,
+      contactEmail: { equals: i.contactEmail, mode: "insensitive" },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (repeat) {
+    return {
+      ok: true, duplicate: true, inquiryId: repeat.id, reference: repeat.reference,
+      packageName: pkg?.name ?? "Usikker / annet behov", eventName: repeat.eventName, eventDate: repeat.eventDate,
+    };
+  }
+
+  // Masseutløsning: tak per kundelenke, uavhengig av IP. Stopper flom av e-post og HubSpot-dealer fra en lekket lenke.
+  if (!(await allow(`inq-link:${pub.customerId}`, LINK_DAILY_LIMIT, DAY_SEC))) {
+    logError("inquiry.limit", new Error("link_daily_limit"), { customerId: pub.customerId });
+    return { ok: false, code: "LIMIT" };
+  }
+
   const snapshot: InquirySnapshot = {
     customerName: pub.customerName,
     agreementLabel: pub.content.agreementLabel,
@@ -51,8 +93,13 @@ export async function submitInquiry(args: {
   };
 
   // Kvitteringen går til adressen kunden oppgir. Uten tak kan skjemaet misbrukes til å sende tekst fra
-  // Chen Medias domene til vilkårlige adresser, så hver mottaker får maks tre kvitteringer i døgnet.
-  const sendReceipt = await allow(`receipt:${sha256(i.contactEmail.toLowerCase())}`, 3, 24 * 3600);
+  // Chen Medias domene til vilkårlige adresser, så hver mottaker får maks tre kvitteringer i døgnet, og det er et
+  // samlet tak på tvers av alle kunder. Forespørselen lagres uansett; bare kvitteringen holdes tilbake.
+  let sendReceipt = await allow(`receipt:${sha256(i.contactEmail.toLowerCase())}`, RECEIPT_RECIPIENT_DAILY_LIMIT, DAY_SEC);
+  if (sendReceipt && !(await allow("receipt:global", RECEIPT_GLOBAL_DAILY_LIMIT, DAY_SEC))) {
+    sendReceipt = false;
+    logError("inquiry.limit", new Error("receipt_global_limit"));
+  }
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {

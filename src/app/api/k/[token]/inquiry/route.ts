@@ -62,6 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       const { reference, packageName, eventName, eventDate } = r;
       return NextResponse.json({ ok: true, receipt: { reference, packageName, eventName, eventDate } });
     }
+    if (r.code === "LIMIT") return NextResponse.json({ ok: false, error: "limit" }, { status: 429 });
     if (r.code === "UNAVAILABLE") return NextResponse.json({ ok: false, error: "unavailable" }, { status: 404 });
     return NextResponse.json({ ok: false, error: r.code.toLowerCase() }, { status: 409 });
   } catch (e) {

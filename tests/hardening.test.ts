@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
-import { allow } from "@/server/rate-limit";
+import { allow, reset } from "@/server/rate-limit";
 import { processJob, retryOutstandingJobs } from "@/server/email";
 import { cronAuthorized } from "@/server/cron";
 import { submitInquiry } from "@/server/inquiries";
@@ -82,12 +82,68 @@ describe("kvittering til kunden", () => {
     const { customer, token, versionId } = await makePublished("Kvittering AS");
     const email = `kvittering-${Math.random().toString(36).slice(2, 8)}@example.com`;
     for (let n = 0; n < 4; n++) {
-      const r = await submitInquiry({ token, versionId, idempotencyKey: `kv-key-${n}-000000000000`, input: validInput({ contactEmail: email }) });
+      const r = await submitInquiry({ token, versionId, idempotencyKey: `kv-key-${n}-000000000000`, input: validInput({ contactEmail: email, eventName: `Arrangement ${n}` }) });
       expect(r.ok).toBe(true);
     }
     const jobs = await db.emailJob.findMany({ where: { inquiry: { customerId: customer.id } } });
     expect(jobs.filter((j) => j.type === "team_notification")).toHaveLength(4);
     expect(jobs.filter((j) => j.type === "customer_receipt")).toHaveLength(3);
+  });
+});
+
+describe("vern mot feilutløsning og masseutløsning", () => {
+  it("samme innhold fra samme avsender rett etterpå gir ikke ny forespørsel eller nye e-poster", async () => {
+    const { customer, token, versionId } = await makePublished("Dobbel AS");
+    const input = validInput({ contactEmail: "Dobbel@Example.com" });
+    const a = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-a-000000000000", input });
+    const b = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-b-000000000000", input: { ...input, contactEmail: "dobbel@example.com" } });
+    expect(a.ok && b.ok && b.duplicate && b.reference === a.reference).toBe(true);
+    expect(await db.inquiry.count({ where: { customerId: customer.id } })).toBe(1);
+    expect(await db.emailJob.count({ where: { inquiry: { customerId: customer.id } } })).toBe(2);
+    // Et annet arrangement er en ny forespørsel.
+    const c = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-c-000000000000", input: { ...input, eventName: "Julebord" } });
+    expect(c.ok && !c.duplicate).toBe(true);
+  });
+
+  it("eldre forespørsler med samme innhold regnes ikke som dobbeltsending", async () => {
+    const { customer, token, versionId } = await makePublished("Gammel AS");
+    const input = validInput({ contactEmail: "gammel@example.com" });
+    await submitInquiry({ token, versionId, idempotencyKey: "old-key-a-000000000000", input });
+    await db.inquiry.updateMany({ where: { customerId: customer.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    const b = await submitInquiry({ token, versionId, idempotencyKey: "old-key-b-000000000000", input });
+    expect(b.ok && !b.duplicate).toBe(true);
+  });
+
+  it("stopper etter 20 forespørsler per kundelenke i døgnet, uansett avsender", async () => {
+    const { customer, token, versionId } = await makePublished("Flom AS");
+    const send = (n: number) => submitInquiry({
+      token, versionId, idempotencyKey: `flom-key-${n}-000000000000`,
+      input: validInput({ eventName: `Arrangement ${n}`, contactEmail: `flom${n}-${Math.random().toString(36).slice(2, 8)}@example.com` }),
+    });
+    for (let n = 0; n < 20; n++) expect((await send(n)).ok).toBe(true);
+    const over = await send(20);
+    expect(over).toEqual({ ok: false, code: "LIMIT" });
+    expect(await db.inquiry.count({ where: { customerId: customer.id } })).toBe(20);
+    // En annen kunde påvirkes ikke.
+    const other = await makePublished("Rolig AS");
+    expect((await submitInquiry({ token: other.token, versionId: other.versionId, idempotencyKey: "rolig-key-000000000000", input: validInput() })).ok).toBe(true);
+  });
+
+  it("holder kvitteringen tilbake når det samlede døgntaket er nådd, men lagrer forespørselen og varsler teamet", async () => {
+    for (let n = 0; n < 100; n++) await allow("receipt:global", 100, 24 * 3600);
+    const { customer, token, versionId } = await makePublished("Tak AS");
+    const r = await submitInquiry({ token, versionId, idempotencyKey: "tak-key-0000000000000", input: validInput({ contactEmail: `tak-${Math.random().toString(36).slice(2, 8)}@example.com` }) });
+    expect(r.ok).toBe(true);
+    const jobs = await db.emailJob.findMany({ where: { inquiry: { customerId: customer.id } } });
+    expect(jobs.map((j) => j.type)).toEqual(["team_notification"]);
+    await reset("receipt:global");
+  });
+
+  it("emnefeltet er alltid én linje", async () => {
+    const { customer, token, versionId } = await makePublished("Emne AS");
+    await submitInquiry({ token, versionId, idempotencyKey: "emne-key-000000000000", input: validInput({ eventName: "Fest\r\nBcc: x@example.com" }) });
+    const jobs = await db.emailJob.findMany({ where: { inquiry: { customerId: customer.id } } });
+    for (const j of jobs) expect(j.subject).not.toMatch(/[\r\n]/);
   });
 });
 
