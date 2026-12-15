@@ -258,8 +258,31 @@ Dette må avklares og verifiseres før kunder får lenker:
 
 ## Arbeidsflyt
 
-- `main` er produksjon (Vercel publiserer bare herfra; alle andre branches får kun forhåndsvisning).
-- Endringer gjøres på en egen branch og slås sammen til `main` via pull request. Vercel lager en egen
-  forhåndsvisnings-URL for hver branch/PR, som kan sjekkes før kundene ser endringen.
-- Databaseendringer (nye filer i `prisma/migrations/`) må kjøres mot Supabase **før** koden som trenger dem
-  slås sammen. Se «Vercel + Supabase» over.
+Endringer går via dev før de når kundene:
+
+```
+egen branch  →  PR mot dev  →  dev.booking.chenmedia.no (sjekk)  →  PR dev → main  →  booking.chenmedia.no
+```
+
+- `main` er produksjon (`booking.chenmedia.no`). Vercel publiserer bare herfra.
+- `dev` er testmiljøet. Alt som slås sammen til `dev` rulles ut automatisk på `dev.booking.chenmedia.no`.
+  Nye endringer lages på en egen branch og slås sammen til `dev` via pull request. Når det er sjekket på
+  dev, åpnes en PR fra `dev` til `main`.
+- Andre branches får bare en forhåndsvisnings-URL uten database (sjekker at bygget går, ikke at siden virker).
+- Databaseendringer (nye filer i `prisma/migrations/`) kjøres mot dev-databasen før de slås sammen til `dev`, og
+  mot produksjon før `dev` slås sammen til `main`.
+
+### Dev-miljøet
+
+- **Database og bilder:** eget Supabase-prosjekt, `supabase-chenmedia-kundeportal-dev` (samme region som drift).
+  Det deler ingen data med produksjon, og starter tomt: lag testkunder i admin.
+  Appen kobler til med en egen databaserolle (`kundeportal_app`), ikke `postgres`.
+- **Innstillinger:** satt i Vercel som *Preview*-variabler knyttet til branchen `dev` (`DATABASE_URL`, `DIRECT_URL`,
+  `APP_SECRET`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Egen `APP_SECRET`
+  gjør at lenker og tilgangskoder fra dev ikke virker i produksjon, og omvendt.
+- **Ingen utsending:** HubSpot og e-post er ikke satt opp i dev. Forespørsler lagres, og e-postene vises bare i admin
+  (lokal utboks). Ingenting sendes til kunder eller havner i HubSpot.
+- **Innlogging:** som i drift, via Supabase Auth i dev-prosjektet, og e-posten må stå i `AdminUser` i dev-databasen.
+- **Pause:** på gratisplanen settes et Supabase-prosjekt på pause etter en uke uten bruk. Start det igjen i
+  Supabase-dashbordet hvis dev-siden ikke svarer.
+- **Cron-jobber** kjører bare i produksjon.

@@ -13,7 +13,7 @@ Digitale kundeprislister for eventfoto. Kunden får en hemmelig lenke (`/k/<toke
   - `email.ts`, `storage.ts`, `media.ts`, `supabase-auth.ts` adaptere mot eksterne tjenester
   - `log.ts` feillogging uten personopplysninger. Bruk `logError` i alle serverfeil-stier
 - `src/lib/` ren logikk uten databasetilgang: `content.ts` (innholdsmodell og publiseringskrav), `format.ts` (priser og datoer), `inquiry.ts` (skjema og statuser).
-- `prisma/migrations/` skjemaendringer. Endringer må kjøres mot Supabase før koden som trenger dem slås sammen.
+- `prisma/migrations/` skjemaendringer. Endringer må kjøres mot Supabase (dev først, så produksjon) før koden som trenger dem slås sammen.
 
 ## Domeneregler som ikke skal brytes
 
@@ -40,4 +40,8 @@ Tester nullstiller databasene `*_test` og `*_e2e` og nekter å røre andre.
 
 ## Arbeidsflyt
 
-`main` er produksjon. Jobb på egen branch, åpne PR mot `main`, la CI gå grønt og sjekk Vercel-forhåndsvisningen før sammenslåing. UI-tekst og kommentarer er på norsk bokmål, kode og identifikatorer på engelsk (unntatt domenebegreper og rutenavn).
+`main` er produksjon (`booking.chenmedia.no`), `dev` er testmiljøet (`dev.booking.chenmedia.no`, egen Supabase-database).
+Jobb på egen branch og åpne PR mot `dev`, ikke `main`. La CI gå grønt, slå sammen til `dev` og sjekk endringen på
+dev-adressen. Deretter åpnes PR fra `dev` til `main`. Migrasjoner kjøres mot dev-databasen før sammenslåing til `dev`,
+og mot produksjon før sammenslåing til `main`. Se «Arbeidsflyt» i `README.md`. UI-tekst og kommentarer er på norsk
+bokmål, kode og identifikatorer på engelsk (unntatt domenebegreper og rutenavn).
