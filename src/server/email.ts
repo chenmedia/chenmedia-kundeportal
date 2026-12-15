@@ -12,6 +12,11 @@ export function notifyAddress(fallback: string): string {
   return process.env.NOTIFY_EMAIL || fallback;
 }
 
+/** Adressen kunden svarer til (Reply-To på kvitteringen, og adressen som står i teksten). */
+export function replyAddress(fallback: string): string {
+  return process.env.EMAIL_REPLY_TO || fallback;
+}
+
 interface Draft { type: string; recipient: string; replyTo?: string; subject: string; body: string }
 
 type EmailInquiry = Pick<Inquiry, "reference" | "eventName" | "eventDate" | "dateUnknown" | "location" | "locationUnknown" | "timeframe" | "description" | "contactName" | "contactEmail" | "contactPhone" | "express" | "printUse">;
@@ -47,6 +52,8 @@ function oneLine(s: string): string {
 
 export function buildEmails(inq: EmailInquiry, s: InquirySnapshot, notifyTo: string): Draft[] {
   const body = details(inq, s);
+  // Avsenderadressen (EMAIL_FROM) trenger ikke ha innboks, så svar på kvitteringen styres hit.
+  const replyTo = replyAddress(notifyTo);
   return [
     {
       type: "team_notification",
@@ -58,11 +65,12 @@ export function buildEmails(inq: EmailInquiry, s: InquirySnapshot, notifyTo: str
     {
       type: "customer_receipt",
       recipient: inq.contactEmail,
+      replyTo,
       subject: `Vi har mottatt forespørselen din (${inq.reference})`,
       body:
         `Hei ${inq.contactName},\n\nTakk! Vi har mottatt forespørselen din. ${s.contactName || "Chen Media"} følger opp for å avklare tilgjengelighet og detaljer.\n\n` +
         `Dette er en kvittering på forespørselen, ikke en bekreftet booking. Oppdraget er bekreftet først når du har fått bekreftelse fra Chen Media.\n\n` +
-        `Du har sendt inn:\n\n${body}\n\nSpørsmål? Kontakt ${s.contactName || "Chen Media"}: ${process.env.NOTIFY_EMAIL || "kai@chenmedia.no"}\n\nChen Media`,
+        `Du har sendt inn:\n\n${body}\n\nSpørsmål? Kontakt ${s.contactName || "Chen Media"}: ${replyTo}\n\nChen Media`,
     },
   ];
 }

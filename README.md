@@ -66,6 +66,7 @@ npm run dev                 # http://localhost:3000
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Brukes av seed / `admin:create`. Ingen hardkodet passord finnes. |
 | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | Aktiverer ekte e-post via Resend. Tomt = lokal utboks. |
 | `HUBSPOT_*` | Overføring av forespørsler til HubSpot, se «HubSpot». Tomt = av. |
+| `EMAIL_REPLY_TO` | Adressen kunden svarer til: Reply-To på kvitteringen og adressen i teksten. Trengs når `EMAIL_FROM` ikke har innboks (f.eks. `noreply@booking.chenmedia.no`). Tomt = varseladressen. |
 | `NOTIFY_EMAIL` | Mottaker av varsel om nye forespørsler (faller ellers tilbake til kontakt-e-posten på kundesiden). |
 | `SEED_DEMO_INQUIRIES` | `1` legger inn to eksempelforespørsler ved seed. |
 
@@ -206,8 +207,8 @@ Status flyttes manuelt i HubSpot. Feil lagres per forespørsel (`CrmSync`), vise
 4. Migrasjon `0005_crm_sync` må være kjørt mot Supabase først.
 
 **Personvern.** Personopplysninger sendes bare til kontakten i HubSpot; dealbeskrivelsen inneholder ikke kontaktdata.
-Kontakter meldes ikke på markedsføring. Personvernteksten på kundesiden nevner HubSpot (EU-datasenter) når
-integrasjonen er på. Automatisk oppbevaringsfrist gjelder bare portalen: det som er overført til HubSpot følges opp og
+Kontakter meldes ikke på markedsføring. Personvernteksten på kundesiden er tatt ut inntil videre (den nevnte HubSpot
+og oppbevaringsfristen). Automatisk oppbevaringsfrist gjelder bare portalen: det som er overført til HubSpot følges opp og
 slettes der. «Slett alt fra en e-postadresse» arkiverer dealene i HubSpot først (og avbryter hvis det feiler), og kan
 valgfritt slette kontakten permanent (GDPR-sletting). Å slette én enkelt forespørsel i admin rører ikke HubSpot.
 
@@ -218,7 +219,7 @@ Appen sletter ingenting av seg selv før fristene er bestemt:
 
 | Variabel | Virkning |
 |---|---|
-| `INQUIRY_RETENTION_MONTHS` | Avsluttede forespørsler (status «Avsluttet») slettes når de ikke er endret på så mange måneder (1 til 120). Tomt = beholdes. Når satt, vises fristen i personvernteksten på kundesiden. |
+| `INQUIRY_RETENTION_MONTHS` | Avsluttede forespørsler (status «Avsluttet») slettes når de ikke er endret på så mange måneder (1 til 120). Tomt = beholdes. |
 | `EMAIL_BODY_RETENTION_DAYS` | Innholdet i sendte e-poster tømmes (og kundens adresse fjernes fra kvitteringen) etter så mange dager. Tomt = beholdes. |
 | `CRON_SECRET` | Kreves for at den daglige opprydningen (`/api/cron/retention`, kl. 03:30 UTC, se `vercel.json`) skal kjøre. |
 

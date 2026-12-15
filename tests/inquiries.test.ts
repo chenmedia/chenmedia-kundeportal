@@ -23,6 +23,16 @@ describe("forespørsel og prisøyeblikksbilde", () => {
     expect(inq.emailJobs.map((j) => j.type).sort()).toEqual(["customer_receipt", "team_notification"]);
     const team = inq.emailJobs.find((j) => j.type === "team_notification")!;
     expect(team.replyTo).toBe("test@example.com"); // kundens adresse er Reply-To
+    // Kvitteringen svares til varseladressen, eller til EMAIL_REPLY_TO når den er satt (avsenderen har ikke innboks)
+    const receipt = (await db.emailJob.findMany({ where: { inquiryId: team.inquiryId } })).find((j) => j.type === "customer_receipt")!;
+    expect(receipt.replyTo).toBe(team.recipient);
+    vi.stubEnv("EMAIL_REPLY_TO", "booking@example.com");
+    const r2 = await submitInquiry({ token, versionId, idempotencyKey: "snap-key-0000000002", input: validInput({ eventName: "Høstfest" }) });
+    expect(r2.ok).toBe(true);
+    const second = await db.emailJob.findFirstOrThrow({ where: { type: "customer_receipt", inquiry: { idempotencyKey: "snap-key-0000000002" } } });
+    expect(second.replyTo).toBe("booking@example.com");
+    expect(second.body).toContain("Kontakt");
+    expect(second.body).toContain("booking@example.com");
     expect(team.recipient).toBe("team@example.com");
     // uten leverandør: bare lokal forhåndsvisning
     expect(inq.emailJobs.every((j) => j.status === "local_preview")).toBe(true);

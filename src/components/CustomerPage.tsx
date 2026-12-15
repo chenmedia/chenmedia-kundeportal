@@ -298,7 +298,7 @@ export function CustomerPage(props: CustomerPageProps) {
       </main>
 
       <footer className="site-footer bg-ink text-white on-dark">
-        <div className="footer-grid wrap py-12 grid gap-10 md:grid-cols-3">
+        <div className="footer-grid wrap py-12 grid gap-10 md:grid-cols-2">
           <div className="footer-brand">
             <Logo variant="white" height={38} />
             <p className="mt-4 text-sm text-white/80">Eventfoto og film for bedrifter.</p>
@@ -317,16 +317,7 @@ export function CustomerPage(props: CustomerPageProps) {
             </p>
             {content.validityText && <p className="mt-1 text-sm text-white/80">{content.validityText}</p>}
           </div>
-          <div className="no-print">
-            <h2 className="eyebrow eyebrow-dark">Personvern</h2>
-            <p className="mt-3 text-sm text-white/85">
-              Opplysningene du sender inn i skjemaet brukes til å følge opp fotobehovet ditt hos Chen Media.
-              Kontaktadressen vises slik at du kan ta kontakt direkte. Har du spørsmål om hvordan opplysningene behandles,
-              kan du skrive til oss.
-              {props.crmEnabled ? " Opplysningene registreres også i Chen Medias kundesystem (HubSpot, datasenter i EU) slik at vi kan følge opp deg som kunde." : ""}
-              {props.retentionMonths ? ` Opplysningene lagres i inntil ${props.retentionMonths} måneder etter at forespørselen er avsluttet, og du kan be oss slette dem tidligere.` : ""}
-            </p>
-          </div>
+          {/* Personvernteksten er tatt ut inntil videre. retentionMonths og crmEnabled sendes fortsatt inn, så den kan settes tilbake her. */}
         </div>
       </footer>
 
