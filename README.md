@@ -207,8 +207,8 @@ Status flyttes manuelt i HubSpot. Feil lagres per forespørsel (`CrmSync`), vise
 4. Migrasjon `0005_crm_sync` må være kjørt mot Supabase først.
 
 **Personvern.** Personopplysninger sendes bare til kontakten i HubSpot; dealbeskrivelsen inneholder ikke kontaktdata.
-Kontakter meldes ikke på markedsføring. Personvernteksten på kundesiden nevner HubSpot (EU-datasenter) når
-integrasjonen er på. Automatisk oppbevaringsfrist gjelder bare portalen: det som er overført til HubSpot følges opp og
+Kontakter meldes ikke på markedsføring. Personvernteksten på kundesiden er tatt ut inntil videre (den nevnte HubSpot
+og oppbevaringsfristen). Automatisk oppbevaringsfrist gjelder bare portalen: det som er overført til HubSpot følges opp og
 slettes der. «Slett alt fra en e-postadresse» arkiverer dealene i HubSpot først (og avbryter hvis det feiler), og kan
 valgfritt slette kontakten permanent (GDPR-sletting). Å slette én enkelt forespørsel i admin rører ikke HubSpot.
 
@@ -219,7 +219,7 @@ Appen sletter ingenting av seg selv før fristene er bestemt:
 
 | Variabel | Virkning |
 |---|---|
-| `INQUIRY_RETENTION_MONTHS` | Avsluttede forespørsler (status «Avsluttet») slettes når de ikke er endret på så mange måneder (1 til 120). Tomt = beholdes. Når satt, vises fristen i personvernteksten på kundesiden. |
+| `INQUIRY_RETENTION_MONTHS` | Avsluttede forespørsler (status «Avsluttet») slettes når de ikke er endret på så mange måneder (1 til 120). Tomt = beholdes. |
 | `EMAIL_BODY_RETENTION_DAYS` | Innholdet i sendte e-poster tømmes (og kundens adresse fjernes fra kvitteringen) etter så mange dager. Tomt = beholdes. |
 | `CRON_SECRET` | Kreves for at den daglige opprydningen (`/api/cron/retention`, kl. 03:30 UTC, se `vercel.json`) skal kjøre. |
 
