@@ -122,6 +122,8 @@ export function InquiryForm(props: Props) {
         setReceipt(data.receipt);
         keyRef.current = crypto.randomUUID();
         setTimeout(() => document.getElementById("foresporsel-heading")?.focus(), 0);
+      } else if (res.status === 409 && data.error === "duplicate") {
+        setServerError(`Du har allerede sendt denne forespørselen${data.reference ? ` (referanse ${data.reference})` : ""}. Endre noe i skjemaet hvis du vil sende en ny.`);
       } else if (res.status === 409) {
         setStale(true);
         setUpdated(false);

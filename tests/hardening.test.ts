@@ -92,26 +92,39 @@ describe("kvittering til kunden", () => {
 });
 
 describe("vern mot feilutløsning og masseutløsning", () => {
-  it("samme innhold fra samme avsender rett etterpå gir ikke ny forespørsel eller nye e-poster", async () => {
+  it("samme henvendelse kan ikke sendes to ganger, uansett hvor lenge siden", async () => {
     const { customer, token, versionId } = await makePublished("Dobbel AS");
     const input = validInput({ contactEmail: "Dobbel@Example.com" });
     const a = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-a-000000000000", input });
+    if (!a.ok) throw new Error("første innsending feilet");
+    await db.inquiry.updateMany({ where: { customerId: customer.id }, data: { createdAt: new Date(Date.now() - 30 * 24 * 3600_000) } });
     const b = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-b-000000000000", input: { ...input, contactEmail: "dobbel@example.com" } });
-    expect(a.ok && b.ok && b.duplicate && b.reference === a.reference).toBe(true);
+    expect(b).toEqual({ ok: false, code: "DUPLICATE", reference: a.reference });
     expect(await db.inquiry.count({ where: { customerId: customer.id } })).toBe(1);
     expect(await db.emailJob.count({ where: { inquiry: { customerId: customer.id } } })).toBe(2);
-    // Et annet arrangement er en ny forespørsel.
-    const c = await submitInquiry({ token, versionId, idempotencyKey: "dup-key-c-000000000000", input: { ...input, eventName: "Julebord" } });
-    expect(c.ok && !c.duplicate).toBe(true);
   });
 
-  it("eldre forespørsler med samme innhold regnes ikke som dobbeltsending", async () => {
-    const { customer, token, versionId } = await makePublished("Gammel AS");
-    const input = validInput({ contactEmail: "gammel@example.com" });
-    await submitInquiry({ token, versionId, idempotencyKey: "old-key-a-000000000000", input });
-    await db.inquiry.updateMany({ where: { customerId: customer.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
-    const b = await submitInquiry({ token, versionId, idempotencyKey: "old-key-b-000000000000", input });
-    expect(b.ok && !b.duplicate).toBe(true);
+  it("én endring er nok til at det er en ny henvendelse", async () => {
+    const { customer, token, versionId } = await makePublished("Endring AS");
+    const input = validInput({ contactEmail: "endring@example.com" });
+    await submitInquiry({ token, versionId, idempotencyKey: "end-key-0-000000000000", input });
+    const changes: Partial<typeof input>[] = [
+      { eventName: "Julebord" }, { eventDate: "2099-06-16" }, { location: "Bergen" }, { timeframe: "18–21" },
+      { description: "Vi trenger en fotograf til festen, takk." }, { contactPhone: "99999999" }, { express: true }, { packageId: "other" },
+    ];
+    for (const [n, c] of changes.entries()) {
+      const r = await submitInquiry({ token, versionId, idempotencyKey: `end-key-${n + 1}-000000000000`, input: { ...input, ...c } });
+      expect(r.ok, JSON.stringify(c)).toBe(true);
+    }
+    expect(await db.inquiry.count({ where: { customerId: customer.id } })).toBe(changes.length + 1);
+  });
+
+  it("nettverksforsøk med samme nøkkel gir kvitteringen, ikke avvisning", async () => {
+    const { token, versionId } = await makePublished("Forsøk AS");
+    const args = { token, versionId, idempotencyKey: "retry-key-000000000000", input: validInput({ contactEmail: "forsok@example.com" }) };
+    const a = await submitInquiry(args);
+    const b = await submitInquiry(args);
+    expect(a.ok && b.ok && b.duplicate && b.reference === a.reference).toBe(true);
   });
 
   it("stopper etter 20 forespørsler per kundelenke i døgnet, uansett avsender", async () => {

@@ -13,8 +13,6 @@ import { logError } from "./log";
  * Vern mot spam, feilutløsning og masseutsending. Hver forespørsel utløser e-post (kvittering og teamvarsel) og en deal
  * i HubSpot, så antallet må ha et tak som ikke avhenger av IP-adressen (den kan byttes).
  */
-/** Samme innhold fra samme avsender innen dette vinduet regnes som samme forespørsel (dobbelttrykk, ny innlasting, «tilbake»). */
-const DUPLICATE_WINDOW_MS = 10 * 60_000;
 /** Maks nye forespørsler per kundelenke i døgnet. En kunde sender sjelden mer enn et par; en lekket lenke kan ikke brukes til flom. */
 const LINK_DAILY_LIMIT = 20;
 /** Maks kvitteringer per mottakeradresse i døgnet. */
@@ -25,7 +23,8 @@ const DAY_SEC = 24 * 3600;
 
 export type SubmitResult =
   | { ok: true; inquiryId: string; reference: string; packageName: string; eventName: string; eventDate: string | null; duplicate: boolean }
-  | { ok: false; code: "UNAVAILABLE" | "STALE_VERSION" | "PACKAGE_GONE" | "LIMIT"; currentVersionId?: string };
+  | { ok: false; code: "UNAVAILABLE" | "STALE_VERSION" | "PACKAGE_GONE" | "LIMIT"; currentVersionId?: string }
+  | { ok: false; code: "DUPLICATE"; reference: string };
 
 export async function submitInquiry(args: {
   token: string;
@@ -55,26 +54,29 @@ export async function submitInquiry(args: {
   const pkg = i.packageId === OTHER_PACKAGE ? null : pub.content.packages.find((p) => p.id === i.packageId) ?? null;
   if (i.packageId !== OTHER_PACKAGE && !pkg) return { ok: false, code: "PACKAGE_GONE", currentVersionId: pub.version.id };
 
-  // Feilutløsning: samme innhold fra samme avsender rett etterpå (ny nøkkel etter ny innlasting eller «tilbake») gir ikke
-  // en ny forespørsel, nye e-poster eller ny deal. Kunden får kvitteringen for den første.
+  // Samme henvendelse kan ikke sendes to ganger: er alt likt en forespørsel kunden allerede har sendt, avvises den, og
+  // skjemaet ber om en endring. Gjelder ikke nettverksforsøk med samme nøkkel (de får kvitteringen over).
   const repeat = await db.inquiry.findFirst({
     where: {
       customerId: pub.customerId,
-      createdAt: { gt: new Date(Date.now() - DUPLICATE_WINDOW_MS) },
       packageId: pkg ? pkg.id : OTHER_PACKAGE,
       eventName: i.eventName,
       eventDate: i.dateUnknown ? null : i.eventDate,
+      dateUnknown: i.dateUnknown,
+      location: i.locationUnknown ? null : i.location,
+      locationUnknown: i.locationUnknown,
+      timeframe: i.timeframe || null,
       description: i.description,
+      contactName: i.contactName,
       contactEmail: { equals: i.contactEmail, mode: "insensitive" },
+      contactPhone: i.contactPhone || null,
+      express: i.express,
+      printUse: i.printUse,
     },
     orderBy: { createdAt: "desc" },
+    select: { reference: true },
   });
-  if (repeat) {
-    return {
-      ok: true, duplicate: true, inquiryId: repeat.id, reference: repeat.reference,
-      packageName: pkg?.name ?? "Usikker / annet behov", eventName: repeat.eventName, eventDate: repeat.eventDate,
-    };
-  }
+  if (repeat) return { ok: false, code: "DUPLICATE", reference: repeat.reference };
 
   // Masseutløsning: tak per kundelenke, uavhengig av IP. Stopper flom av e-post og HubSpot-dealer fra en lekket lenke.
   if (!(await allow(`inq-link:${pub.customerId}`, LINK_DAILY_LIMIT, DAY_SEC))) {
