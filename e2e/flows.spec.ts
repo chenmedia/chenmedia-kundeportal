@@ -624,11 +624,25 @@ test("kort lenke med tilgangskode: lenken alene viser ingenting, koden gir tilga
 
   // Ny kode i admin stenger de som brukte den gamle
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Lag ny kode" }).click();
+  await page.getByRole("button", { name: "Lag ny tilfeldig kode" }).click();
   await expect(page.getByText("Ny kode er laget. Den gamle koden virker ikke lenger.")).toBeVisible();
   await expect(page.getByLabel("Tilgangskode")).not.toHaveValue(code);
   await cust.reload();
   await expect(cust.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+
+  // Egen kode: for lett kode avvises, en god kode erstatter den gamle og gir tilgang
+  await page.getByLabel("Egen kode").fill("123456");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Bruk egen kode" }).click();
+  await expect(page.getByText("Denne koden er for lett å gjette. Velg en annen.")).toBeVisible();
+  await page.getByLabel("Egen kode").fill("sommerfest 2027");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Bruk egen kode" }).click();
+  await expect(page.getByText("Koden er byttet. Den gamle koden virker ikke lenger.")).toBeVisible();
+  await expect(page.getByLabel("Tilgangskode")).toHaveValue("SOMMERFEST-2027");
+  await other.getByLabel("Tilgangskode").fill("Sommerfest2027");
+  await other.getByRole("button", { name: "Vis pakker og priser" }).click();
+  await expect(other.getByRole("heading", { level: 1 })).not.toHaveText("Skriv inn tilgangskoden");
 
   // Slått av: den korte lenken gir nøytral 404, og den lange virker alene igjen
   page.once("dialog", (d) => d.accept());

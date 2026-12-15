@@ -14,7 +14,7 @@ import { ensureHubspotSetup } from "@/server/hubspot-setup";
 import { contentImageIds, contentSchema, isEmail } from "@/lib/content";
 import { STATUSES } from "@/lib/inquiry";
 import { processJob } from "@/server/email";
-import { clearSlugAccess, rotateAccessCode, setSlugAccess } from "@/server/customer-access";
+import { clearSlugAccess, rotateAccessCode, setCustomAccessCode, setSlugAccess } from "@/server/customer-access";
 import { logError } from "@/server/log";
 
 export interface ActionState { ok?: boolean; message?: string; updatedAt?: string; conflict?: boolean; error?: string; problems?: string[]; fieldErrors?: Record<string, string>; values?: Record<string, string> }
@@ -137,6 +137,19 @@ export async function rotateAccessCodeAction(customerId: string): Promise<Action
   } catch (e) {
     logError("customer.rotate-code", e, { customerId });
     return { error: "Kunne ikke lage ny kode. Sjekk at APP_SECRET er satt." };
+  }
+  revalidatePath(`/admin/kunder/${customerId}`);
+  return { ok: true };
+}
+
+export async function setCustomAccessCodeAction(customerId: string, code: string): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const r = await setCustomAccessCode(customerId, code);
+    if (!r.ok) return { error: r.error };
+  } catch (e) {
+    logError("customer.custom-code", e, { customerId });
+    return { error: "Kunne ikke lagre koden. Sjekk at APP_SECRET er satt." };
   }
   revalidatePath(`/admin/kunder/${customerId}`);
   return { ok: true };

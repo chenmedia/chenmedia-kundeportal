@@ -137,8 +137,9 @@ filer. Kunder får bildet via en tilgangskontrollert rute som videresender til e
 - **Kort lenke med tilgangskode (valgfritt per kunde):** under «Kort lenke med kode» i admin kan kunden få en adresse
   som er lett å huske (`/kundenavn`) og en kode på åtte tegn. Lenken alene viser bare kodefeltet, uten kundenavn,
   pakker eller priser, så den er trygg å videresende. Koden tastes én gang og huskes i nettleseren i 90 dager
-  (HttpOnly-informasjonskapsel, signert og bundet til kunden og gjeldende kode). «Lag ny kode» stenger alle som brukte
-  den gamle. Når kort lenke er på, sender den lange lenken videre dit, og bilder og skjema krever også koden.
+  (HttpOnly-informasjonskapsel, signert og bundet til kunden og gjeldende kode). «Lag ny tilfeldig kode» stenger alle som brukte
+  den gamle. Du kan også velge en egen kode (6–24 bokstaver og tall, for eksempel `SOMMERFEST-2027`); den er lettere
+  å huske, men bare så sterk som ordet du velger. Når kort lenke er på, sender den lange lenken videre dit, og bilder og skjema krever også koden.
   Gjetting stoppes av 8 forsøk per IP per 15 minutter og 200 per kunde per time. Koden er felles for kunden: vi vet
   ikke hvem som ser siden, og en som får både lenke og kode, kommer inn.
 - **Vern mot spam og masseutsending:** en forespørsel utløser e-post og en deal i HubSpot, så innsending har flere tak:

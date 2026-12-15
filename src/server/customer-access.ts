@@ -6,7 +6,10 @@ import { decryptText, encryptText, hmacSign, safeEqual } from "./crypto";
 import { allow } from "./rate-limit";
 import { logError } from "./log";
 import { parseContent } from "@/lib/content";
-import { CODE_ALPHABET, CODE_LENGTH, formatCode, normalizeCode, normalizeSlug, slugProblem } from "@/lib/customer-access";
+import {
+  CODE_ALPHABET, CODE_LENGTH, CUSTOM_CODE_MAX, CUSTOM_CODE_MIN, customCodeProblem, displayCustomCode, formatCode, normalizeCode,
+  normalizeSlug, slugProblem,
+} from "@/lib/customer-access";
 
 /**
  * Kort kundelenke (/<slug>) med felles tilgangskode. Lenken er lett å huske og trygg å videresende: den alene viser
@@ -19,7 +22,10 @@ const ACCESS_DAYS = 90;
 /** Forsøk per IP og kunde. */
 const ATTEMPTS_PER_IP = 8;
 const ATTEMPTS_IP_WINDOW_SEC = 15 * 60;
-/** Forsøk per kunde på tvers av alle IP-er. Med 40 bit i koden er gjetting da nytteløst selv fra mange adresser. */
+/**
+ * Forsøk per kunde på tvers av alle IP-er. Med 40 bit i koden er gjetting da nytteløst selv fra mange adresser.
+ * En egen kode som administrator velger selv, er bare så sterk som ordet som er valgt.
+ */
 const ATTEMPTS_PER_CUSTOMER = 200;
 const ATTEMPTS_CUSTOMER_WINDOW_SEC = 3600;
 
@@ -38,6 +44,9 @@ function generateCode(): string {
   }
   return out;
 }
+
+/** Egne koder lagres kryptert med dette merket foran, slik at de vises nøyaktig som administrator skrev dem. */
+const CUSTOM_PREFIX = "c:";
 
 /** Satt når kunden har kort lenke med kode. */
 export function codeAccessOf(c: { slug: string | null; accessCodeHash: string | null }): CodeAccess | null {
@@ -122,7 +131,7 @@ export async function verifyAccessCode(rawSlug: string, rawCode: string, ip: str
     return { ok: false, error: "rate" };
   }
   const code = normalizeCode(rawCode);
-  if (code.length !== CODE_LENGTH || !safeEqual(codeHash(r.customerId, code), r.access.codeHash)) return { ok: false, error: "invalid" };
+  if (code.length < CUSTOM_CODE_MIN || code.length > CUSTOM_CODE_MAX || !safeEqual(codeHash(r.customerId, code), r.access.codeHash)) return { ok: false, error: "invalid" };
   return { ok: true, cookie: issueAccessCookie(r.customerId, r.access) };
 }
 
@@ -134,6 +143,7 @@ export async function setSlugAccess(customerId: string, rawSlug: string): Promis
   const problem = slugProblem(slug);
   if (problem) return { ok: false, error: problem };
   const c = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
+  if (c.accessCodeHash && safeEqual(c.accessCodeHash, codeHash(customerId, slug))) return { ok: false, error: "Adressen kan ikke være den samme som koden." };
   const code = c.accessCodeHash ? null : generateCode();
   try {
     await db.customer.update({
@@ -153,6 +163,19 @@ export async function rotateAccessCode(customerId: string) {
   await db.customer.update({ where: { id: customerId }, data: { accessCodeHash: codeHash(customerId, code), accessCodeEnc: encryptText(code) } });
 }
 
+/** Egen kode valgt av administrator. Som ved ny kode må alle som har tastet den gamle, taste den nye. */
+export async function setCustomAccessCode(customerId: string, rawCode: string): Promise<SlugResult> {
+  const c = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
+  if (!c.slug || !c.accessCodeHash) return { ok: false, error: "Slå på kort lenke først." };
+  const problem = customCodeProblem(rawCode, c.slug);
+  if (problem) return { ok: false, error: problem };
+  await db.customer.update({
+    where: { id: customerId },
+    data: { accessCodeHash: codeHash(customerId, rawCode), accessCodeEnc: encryptText(CUSTOM_PREFIX + displayCustomCode(rawCode)) },
+  });
+  return { ok: true };
+}
+
 /** Slår av kort lenke. Den lange lenken virker da alene igjen. */
 export async function clearSlugAccess(customerId: string) {
   await db.customer.update({ where: { id: customerId }, data: { slug: null, accessCodeHash: null, accessCodeEnc: null } });
@@ -165,6 +188,9 @@ export async function getAdminAccess(customerId: string): Promise<AdminAccess | 
   const c = await db.customer.findUnique({ where: { id: customerId } });
   if (!c || !c.slug || !c.accessCodeEnc) return null;
   let code: string | null = null;
-  try { code = formatCode(decryptText(c.accessCodeEnc)); } catch { code = null; }
+  try {
+    const plain = decryptText(c.accessCodeEnc);
+    code = plain.startsWith(CUSTOM_PREFIX) ? plain.slice(CUSTOM_PREFIX.length) : formatCode(plain);
+  } catch { code = null; }
   return { slug: c.slug, url: `${appUrl()}/${c.slug}`, code };
 }

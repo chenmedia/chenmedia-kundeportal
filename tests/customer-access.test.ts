@@ -3,9 +3,9 @@ import { db } from "@/server/db";
 import { publish, resolvePublished, setActive } from "@/server/customers";
 import {
   accessCookieValid, clearSlugAccess, codeGateOpen, getAdminAccess, issueAccessCookie, resolveSlug, rotateAccessCode,
-  setSlugAccess, verifyAccessCode,
+  setCustomAccessCode, setSlugAccess, verifyAccessCode,
 } from "@/server/customer-access";
-import { normalizeCode, slugProblem, suggestSlug } from "@/lib/customer-access";
+import { customCodeProblem, displayCustomCode, normalizeCode, slugProblem, suggestSlug } from "@/lib/customer-access";
 import { POST as accessRoute } from "@/app/api/tilgang/[slug]/route";
 import { POST as inquiryRoute } from "@/app/api/k/[token]/inquiry/route";
 import { GET as mediaRoute } from "@/app/k/[token]/media/[assetId]/route";
@@ -45,6 +45,43 @@ describe("adresse og kode (ren logikk)", () => {
 
   it("koden kan skrives med små bokstaver, mellomrom og bindestrek", () => {
     expect(normalizeCode(" k7m2-9xqp ")).toBe("K7M29XQP");
+  });
+});
+
+describe("egen tilgangskode", () => {
+  it("krever 6–24 bokstaver og tall, og avviser koder som er lette å gjette", () => {
+    expect(customCodeProblem("Sommerfest 2027", "startuplab")).toBeNull();
+    expect(displayCustomCode(" sommerfest  2027 ")).toBe("SOMMERFEST-2027");
+    for (const bad of ["", "abc12", "a".repeat(25), "blåbær2027", "kode!2027", "123456", "aaaaaaaa", "ababab", "passord", "startuplab", "Start-Uplab"]) {
+      expect(customCodeProblem(bad, "startuplab"), bad).not.toBeNull();
+    }
+  });
+
+  it("erstatter koden, vises som skrevet, og stenger de som brukte den gamle", async () => {
+    const c = await makeWithCode("Egenkode AS");
+    const old = issueAccessCookie(c.customer.id, (await resolveSlug(c.slug))!.access);
+    expect(await setCustomAccessCode(c.customer.id, "summer 26")).toEqual({ ok: true });
+    expect((await getAdminAccess(c.customer.id))!.code).toBe("SUMMER-26");
+    expect(accessCookieValid(old.value, c.customer.id, (await resolveSlug(c.slug))!.access)).toBe(false);
+    expect(await verifyAccessCode(c.slug, c.code, ip())).toEqual({ ok: false, error: "invalid" });
+    expect((await verifyAccessCode(c.slug, "Summer26", ip())).ok).toBe(true);
+    const row = await db.customer.findUniqueOrThrow({ where: { id: c.customer.id } });
+    expect(row.accessCodeHash).not.toContain("SUMMER");
+    expect(row.accessCodeEnc).not.toContain("SUMMER");
+    // Tilbake til tilfeldig kode
+    await rotateAccessCode(c.customer.id);
+    expect((await getAdminAccess(c.customer.id))!.code).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+  });
+
+  it("avviser ugyldig kode uten å endre noe, og krever at kort lenke er på", async () => {
+    const c = await makeWithCode("Ugyldig AS");
+    expect((await setCustomAccessCode(c.customer.id, "123456")).ok).toBe(false);
+    expect((await setCustomAccessCode(c.customer.id, c.slug)).ok).toBe(false);
+    expect((await verifyAccessCode(c.slug, c.code, ip())).ok).toBe(true);
+    expect(await setCustomAccessCode(c.customer.id, "fotofest 2027")).toEqual({ ok: true });
+    expect((await setSlugAccess(c.customer.id, "fotofest-2027")).ok).toBe(false);
+    const plain = await makePublished("Uten kort AS");
+    expect((await setCustomAccessCode(plain.customer.id, "fotofest 2027")).ok).toBe(false);
   });
 });
 
