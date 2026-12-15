@@ -22,7 +22,10 @@ const LAYOUTS: Record<number, { grid: string; item: (i: number) => string }> = {
     grid: "grid-cols-2 md:grid-cols-4 md:grid-rows-2 md:h-[30rem]",
     item: (i) => (i === 0 ? "col-span-2 aspect-[16/9] md:aspect-auto md:row-span-2" : "aspect-[4/3] md:aspect-auto"),
   },
-  6: { grid: "grid-cols-2 md:grid-cols-3", item: () => "aspect-[4/3]" },
+  6: {
+    grid: "grid-cols-2 md:grid-cols-3 md:grid-rows-3 md:h-[46rem]",
+    item: (i) => (i === 0 ? "col-span-2 aspect-[16/9] md:aspect-auto md:row-span-2" : "aspect-[4/3] md:aspect-auto"),
+  },
 };
 
 export function Gallery({ items, title }: { items: GalleryImage[]; title: string }) {

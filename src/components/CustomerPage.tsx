@@ -27,55 +27,94 @@ export interface CustomerPageProps {
   crmEnabled?: boolean;
 }
 
-function Included({ p }: { p: PackageContent }) {
-  const items = [p.coverage, p.images, p.usage, p.delivery].filter(Boolean);
-  if (!items.length) return null;
+function PackagePrice({ p, size }: { p: PackageContent; size: string }) {
+  const price = formatPackagePrice(p);
   return (
-    <ul className="pkg-incl mt-6 space-y-3 text-[15px]">
-      {items.map((t) => (
-        <li key={t} className="flex gap-3">
-          <CheckIcon className="mt-[3px] h-[18px] w-[18px] shrink-0" />
-          <span>{t}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="pkg-price">
+      <p className="eyebrow">{price.label} · eks. mva.</p>
+      <p className={`title leading-none whitespace-nowrap tabular-nums mt-2 ${size}`}>{price.amount}</p>
+    </div>
   );
 }
 
+/**
+ * Pakkekort. Radene (bilde, navn, pris, beskrivelse, innhold, knapp) deles med nabokortene via subgrid,
+ * slik at priser, lister og knapper står på linje selv om tekstene har ulik lengde.
+ */
 function PackageCard({ p, index, mediaUrl }: { p: PackageContent; index: number; mediaUrl: (assetId: string) => string }) {
-  const price = formatPackagePrice(p);
+  const items = [p.coverage, p.images, p.usage, p.delivery].filter(Boolean);
   return (
-    <li className="card pkg-card overflow-hidden flex flex-col">
-      {p.imageId && (
-        <div className="pkg-image relative aspect-[3/2] bg-ink">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+    <li className="card pkg-card overflow-hidden">
+      <div className={p.imageId ? "pkg-image relative aspect-[3/2] bg-ink" : ""}>
+        {p.imageId && (
+          // eslint-disable-next-line @next/next/no-img-element
           <img src={mediaUrl(p.imageId)} alt={p.imageAlt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focusPosition(p.imageFocus) }} />
-        </div>
-      )}
-      <div className="pkg-body p-6 md:p-7 flex flex-col flex-1">
-        <div className="pkg-head flex items-start justify-between gap-4">
-          <h3 className="display text-xl min-w-0 break-words [overflow-wrap:anywhere]">{p.name}</h3>
+        )}
+      </div>
+      <div className="pkg-head px-6 pt-6 flex items-baseline justify-between gap-4">
+        <h3 className="display text-lg min-w-0 break-words [overflow-wrap:anywhere]">{p.name}</h3>
+        <span className="step-num text-muted" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+      </div>
+      <div className="px-6 pt-5"><PackagePrice p={p} size="text-[34px]" /></div>
+      <div className="px-6 pt-5">
+        {p.description && <p className="pkg-desc pt-5 hairline text-[15px] text-muted">{p.description}</p>}
+      </div>
+      <div className="px-6 pt-5">
+        {items.length > 0 && (
+          <ul className="pkg-incl space-y-2.5 text-[15px]">
+            {items.map((t) => (
+              <li key={t} className="flex gap-3">
+                <CheckIcon className="mt-[3px] h-[18px] w-[18px] shrink-0" />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {p.priceNote && <p className="text-sm text-muted mt-5">{p.priceNote}</p>}
+      </div>
+      <div className="pkg-action px-6 pb-6 pt-7 self-end">
+        <SelectPackageButton packageId={p.id} label="Forespør pakken" ariaLabel={`Forespør denne pakken – ${p.name}`} />
+      </div>
+    </li>
+  );
+}
+
+/** Skreddersydd pakke: bred flate under de faste pakkene, slik at den ikke konkurrerer med prisene over. */
+function CustomPackage({ p, index }: { p: PackageContent; index: number }) {
+  const items = [p.coverage, p.images, p.usage, p.delivery].filter(Boolean);
+  return (
+    <li className="pkg-custom rounded-[20px] border border-ink p-6 md:p-8 grid gap-8 lg:grid-cols-[1fr_1.15fr_15rem] lg:gap-12 lg:items-center">
+      <div className="min-w-0">
+        <div className="flex items-baseline gap-4">
           <span className="step-num text-muted" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <h3 className="display text-lg min-w-0 [overflow-wrap:anywhere]">{p.name}</h3>
         </div>
-        <div className="pkg-price mt-6 pt-6 hairline">
-          <p className="eyebrow">{price.label}</p>
-          <p className="title text-[40px] leading-none mt-2 whitespace-nowrap">{price.amount}</p>
-          <p className="text-sm text-muted mt-2">eks. mva.</p>
-          {p.priceNote && <p className="text-sm text-muted mt-3">{p.priceNote}</p>}
-        </div>
-        {p.description && <p className="pkg-desc mt-6 text-[15px]">{p.description}</p>}
-        <Included p={p} />
-        <div className="pkg-action mt-auto pt-8">
-          <SelectPackageButton
-            packageId={p.id}
-            label={p.custom ? "Beskriv behovet ditt" : "Forespør denne pakken"}
-            ariaLabel={`${p.custom ? "Beskriv behovet ditt" : "Forespør denne pakken"} – ${p.name}`}
-          />
+        {p.description && <p className="pkg-desc mt-4 text-[15px]">{p.description}</p>}
+      </div>
+      {items.length > 0 && (
+        <ul className="pkg-incl space-y-2.5 text-[15px]">
+          {items.map((t) => (
+            <li key={t} className="flex gap-3">
+              <CheckIcon className="mt-[3px] h-[18px] w-[18px] shrink-0" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div>
+        <PackagePrice p={p} size="text-[30px]" />
+        {p.priceNote && <p className="text-sm text-muted mt-2">{p.priceNote}</p>}
+        <div className="pkg-action mt-5">
+          <SelectPackageButton packageId={p.id} label="Beskriv behovet ditt" ariaLabel={`Beskriv behovet ditt – ${p.name}`} />
         </div>
       </div>
     </li>
   );
 }
+
+const PKG_COLS: Record<number, string> = {
+  1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4", 5: "sm:grid-cols-2 lg:grid-cols-3", 6: "sm:grid-cols-2 lg:grid-cols-3",
+};
 
 const steps = (contactName: string) => [
   { t: "Velg pakke", d: "Eller beskriv behovet ditt hvis du er usikker." },
@@ -93,6 +132,8 @@ export function CustomerPage(props: CustomerPageProps) {
   const title = content.introTitle || `Eventfotografering for ${customerName}`;
   const hero = content.heroImageId ? props.mediaUrl(content.heroImageId) : null;
   const cta = content.ctaLabel || DEFAULT_CTA;
+  const standard = content.packages.filter((p) => !p.custom);
+  const custom = content.packages.filter((p) => p.custom);
 
   return (
     <div>
@@ -106,20 +147,26 @@ export function CustomerPage(props: CustomerPageProps) {
       <main id="hovedinnhold">
         {/* Introduksjon */}
         <section id="hero" className="wrap pt-4 pb-10 md:pb-14" aria-labelledby="intro-title">
-          <div className="grid gap-10 lg:gap-14 lg:grid-cols-[1.35fr_1fr] items-center">
+          <div className="grid gap-10 lg:gap-14 lg:grid-cols-[1.05fr_1fr] items-center">
             <div className="min-w-0">
-              <p className="eyebrow mb-5">Eventfotografering · {customerName}</p>
+              <p className="eyebrow mb-5">Prisavtale · eventfoto</p>
               <h1 id="intro-title" className="display hero-title">{title}</h1>
-              <p className="ingress text-[17px] md:text-[18px] mt-6 max-w-[34rem]">{content.introText || DEFAULT_INTRO}</p>
+              <p className="ingress text-[17px] md:text-[18px] mt-6 max-w-[32rem]">{content.introText || DEFAULT_INTRO}</p>
               <div className="hero-actions mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
                 <OpenFormButton label={cta} testId="open-form" />
                 <a href="#pakker" className="link font-semibold inline-flex items-center gap-1.5 min-h-[44px]">
                   Se pakker og priser <ArrowDown className="h-4 w-4" />
                 </a>
               </div>
+              {/* Fakta: en rolig linje i stedet for et eget kort */}
+              <dl className="hero-facts mt-10 pt-6 hairline flex flex-wrap gap-x-10 gap-y-4">
+                <div><dt className="eyebrow">Avtale</dt><dd className="font-semibold mt-1">{content.agreementLabel || "Utkast"}</dd></div>
+                <div><dt className="eyebrow">Publisert</dt><dd className="font-semibold mt-1">{props.publishedAt ? formatDate(props.publishedAt) : "Ikke publisert"}</dd></div>
+                <div><dt className="eyebrow">Kontaktperson</dt><dd className="font-semibold mt-1">{content.contactName || "Chen Media"}</dd></div>
+              </dl>
             </div>
 
-            <div className="hero-media relative aspect-[16/9] lg:aspect-[4/3] rounded-[28px] overflow-hidden border border-line bg-ink">
+            <div className="hero-media relative aspect-[16/10] lg:aspect-[5/4] rounded-[28px] overflow-hidden border border-line bg-ink">
               {hero ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={hero} fetchPriority="high" alt={content.heroImageAlt || `Bilde fra et event fotografert av Chen Media for ${customerName}`} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focusPosition(content.heroImageFocus) }} />
@@ -135,13 +182,6 @@ export function CustomerPage(props: CustomerPageProps) {
               )}
             </div>
           </div>
-
-          {/* Fakta */}
-          <dl className="mt-12 grid md:grid-cols-3 card overflow-hidden">
-            <div className="fact"><dt className="eyebrow">Avtale</dt><dd className="title text-lg mt-1">{content.agreementLabel || "Utkast"}</dd></div>
-            <div className="fact"><dt className="eyebrow">Publisert</dt><dd className="title text-lg mt-1">{props.publishedAt ? formatDate(props.publishedAt) : "Ikke publisert"}</dd></div>
-            <div className="fact"><dt className="eyebrow">Kontaktperson</dt><dd className="title text-lg mt-1">{content.contactName || "Chen Media"}</dd></div>
-          </dl>
         </section>
 
         {/* Pakker */}
@@ -153,9 +193,16 @@ export function CustomerPage(props: CustomerPageProps) {
             </div>
             <p className="text-muted max-w-sm text-[15px]">Alle priser er oppgitt eks. mva. Ingen forpliktelse før du har fått bekreftelse fra oss.</p>
           </div>
-          <ul className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3 items-stretch">
-            {content.packages.map((p, i) => <PackageCard key={p.id} p={p} index={i} mediaUrl={props.mediaUrl} />)}
-          </ul>
+          {standard.length > 0 && (
+            <ul className={`pkg-grid mt-8 grid grid-cols-1 gap-x-4 ${PKG_COLS[Math.min(standard.length, 6)]}`}>
+              {standard.map((p) => <PackageCard key={p.id} p={p} index={content.packages.indexOf(p)} mediaUrl={props.mediaUrl} />)}
+            </ul>
+          )}
+          {custom.length > 0 && (
+            <ul className="mt-4 grid gap-4">
+              {custom.map((p) => <CustomPackage key={p.id} p={p} index={content.packages.indexOf(p)} />)}
+            </ul>
+          )}
         </section>
 
         {/* Bilder fra oppdrag */}
@@ -234,13 +281,13 @@ export function CustomerPage(props: CustomerPageProps) {
                   <PrintButton />
                 </div>
               </div>
-              <ol className="grid gap-4">
+              <ol className="steps">
                 {steps(content.contactName || "Chen Media").map((s, i) => (
-                  <li key={s.t} className="flex gap-5 items-start rounded-2xl bg-cream/60 border border-line p-5">
-                    <span className="step-num mt-1">{String(i + 1).padStart(2, "0")}</span>
+                  <li key={s.t} className="flex gap-6 items-baseline py-5">
+                    <span className="step-num text-accent-dark">{String(i + 1).padStart(2, "0")}</span>
                     <div>
-                      <p className="title">{s.t}</p>
-                      <p className="text-[15px] text-muted mt-0.5">{s.d}</p>
+                      <p className="title text-lg">{s.t}</p>
+                      <p className="text-[15px] text-muted mt-1">{s.d}</p>
                     </div>
                   </li>
                 ))}

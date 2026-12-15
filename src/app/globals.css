@@ -58,7 +58,7 @@ body.admin { background: #f7f6ec; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 4px; }
 .on-dark :focus-visible { outline-color: #fff; }
 
-.wrap { max-width: 1120px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
 @media (min-width: 768px) { .wrap { padding-left: 32px; padding-right: 32px; } }
 
 .card {
@@ -128,9 +128,16 @@ table.tbl th, table.tbl td { padding: 12px 6px; border-bottom: 1px solid var(--c
 @media (max-width: 767px) { .fact + .fact { border-left: 0; border-top: 1px solid var(--color-line); } }
 
 .pkg-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-@media (hover: hover) { .pkg-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px -18px rgba(17,17,17,.35); border-color: var(--color-ink); } }
+@media (hover: hover) { .pkg-card:hover { transform: translateY(-3px); box-shadow: 0 16px 36px -20px rgba(84,70,20,.45); border-color: var(--color-ink); } }
 @media (prefers-reduced-motion: reduce) { .pkg-card { transition: none; } .pkg-card:hover { transform: none; } }
 
+/* Pakkekort deler rader med naboene (subgrid). Avstand mellom kortrader ligger som marg, siden radene ikke kan ha gap. */
+.pkg-grid > .pkg-card { display: grid; grid-template-rows: subgrid; grid-row: span 6; margin-bottom: 16px; }
+.pkg-grid { margin-bottom: -16px; }
+.steps > li + li { border-top: 1px solid var(--color-line); }
+.pkg-custom { background: color-mix(in srgb, var(--color-paper) 55%, var(--color-cream)); }
+p, li, dd { text-wrap: pretty; }
+.btn:active:not([disabled]) { transform: translateY(1px); }
 .step-num { font-family: var(--font-mono); font-weight: 700; font-size: 13px; letter-spacing: .08em; }
 
 /* Flytende knapp */
