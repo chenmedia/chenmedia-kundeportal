@@ -74,9 +74,17 @@ export async function submitInquiry(args: {
       printUse: i.printUse,
     },
     orderBy: { createdAt: "desc" },
-    select: { reference: true },
   });
-  if (repeat) return { ok: false, code: "DUPLICATE", reference: repeat.reference };
+  if (repeat) {
+    // Parallelt nettverksforsøk med samme nøkkel (raden ble lagret etter oppslaget over): det er samme innsending.
+    if (repeat.idempotencyKey === args.idempotencyKey) {
+      return {
+        ok: true, duplicate: true, inquiryId: repeat.id, reference: repeat.reference,
+        packageName: pkg?.name ?? "Usikker / annet behov", eventName: repeat.eventName, eventDate: repeat.eventDate,
+      };
+    }
+    return { ok: false, code: "DUPLICATE", reference: repeat.reference };
+  }
 
   // Masseutløsning: tak per kundelenke, uavhengig av IP. Stopper flom av e-post og HubSpot-dealer fra en lekket lenke.
   if (!(await allow(`inq-link:${pub.customerId}`, LINK_DAILY_LIMIT, DAY_SEC))) {
