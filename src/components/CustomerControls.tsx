@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmButton } from "./ConfirmButton";
 import { useEditorState } from "./EditorState";
-import { publishAction, rotateTokenAction, setActiveAction, duplicateAction, setSlugAccessAction, rotateAccessCodeAction, clearSlugAccessAction, type ActionState } from "@/app/admin/actions";
+import { publishAction, rotateTokenAction, setActiveAction, duplicateAction, setSlugAccessAction, rotateAccessCodeAction, setCustomAccessCodeAction, clearSlugAccessAction, type ActionState } from "@/app/admin/actions";
 
 interface Props {
   customerId: string;
@@ -30,6 +30,7 @@ export function CustomerControls({ customerId, link, access, suggestedSlug, acti
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState("");
   const [slug, setSlug] = useState(access?.slug ?? suggestedSlug);
+  const [customCode, setCustomCode] = useState("");
   const [copiedShort, setCopiedShort] = useState<"" | "lenke" | "kode" | "begge">("");
   const [accessResult, setAccessResult] = useState<ActionState | null>(null);
   const [accessMsg, setAccessMsg] = useState("");
@@ -128,7 +129,19 @@ export function CustomerControls({ customerId, link, access, suggestedSlug, acti
             <button className="btn btn-outline btn-sm" disabled={pending} onClick={() => {
               if (!confirm("Lage ny kode? Alle som har brukt den gamle koden må skrive inn den nye.")) return;
               runAccess(() => rotateAccessCodeAction(customerId), "Ny kode er laget. Den gamle koden virker ikke lenger.");
-            }}>Lag ny kode</button>
+            }}>Lag ny tilfeldig kode</button>
+            <label htmlFor="sk" className="text-sm font-semibold">Egen kode</label>
+            <input id="sk" className="input font-mono uppercase" value={customCode} onChange={(e) => setCustomCode(e.target.value)} placeholder="F.eks. SOMMERFEST-2027" maxLength={40} autoComplete="off" spellCheck={false} aria-describedby="sk-help" />
+            <p id="sk-help" className="text-xs text-muted">6–24 bokstaver og tall. En egen kode er lettere å huske, men også lettere å gjette enn en tilfeldig. Unngå kundenavnet alene.</p>
+            <button className="btn btn-outline btn-sm" disabled={pending || !customCode.trim()} onClick={() => {
+              if (!confirm("Bytte til denne koden? Alle som har brukt den gamle koden må skrive inn den nye.")) return;
+              setAccessMsg(""); setAccessResult(null);
+              start(async () => {
+                const r = await setCustomAccessCodeAction(customerId, customCode);
+                setAccessResult(r);
+                if (r.ok) { setCustomCode(""); setAccessMsg("Koden er byttet. Den gamle koden virker ikke lenger."); router.refresh(); }
+              });
+            }}>Bruk egen kode</button>
             <button className="btn btn-outline btn-sm" disabled={pending} onClick={() => {
               if (!confirm("Slå av kort lenke? Den korte lenken slutter å virke, og den lange lenken gir tilgang uten kode igjen.")) return;
               runAccess(() => clearSlugAccessAction(customerId), "Kort lenke er slått av.");

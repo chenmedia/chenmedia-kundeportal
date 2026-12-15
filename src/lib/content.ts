@@ -6,6 +6,20 @@ export const MAX_GALLERY = 6;
 
 const optionalText = (max: number) => z.string().trim().max(max).default("");
 
+/**
+ * Fokuspunkt i et bilde, i prosent fra venstre (x) og fra toppen (y). Når bildet beskjæres for å fylle en rute,
+ * holdes dette punktet synlig. null = standard: midt på i bredden og litt over midten i høyden, der ansikter oftest er.
+ */
+const focusSchema = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).nullable().default(null);
+export type Focus = z.infer<typeof focusSchema>;
+export const DEFAULT_FOCUS = { x: 50, y: 35 } as const;
+
+/** CSS-verdi for object-position. */
+export function focusPosition(focus: Focus | undefined): string {
+  const f = focus ?? DEFAULT_FOCUS;
+  return `${f.x}% ${f.y}%`;
+}
+
 const packageSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().max(80).default(""),
@@ -22,6 +36,7 @@ const packageSchema = z.object({
   /** Valgfritt illustrasjonsbilde øverst på pakkekortet */
   imageId: z.string().nullable().default(null),
   imageAlt: optionalText(200),
+  imageFocus: focusSchema,
 });
 export type PackageContent = z.infer<typeof packageSchema>;
 
@@ -52,6 +67,7 @@ const galleryItemSchema = z.object({
   alt: optionalText(200),
   /** Vises under bildet, f.eks. «Summer Party 2026 · 4 timer». */
   caption: optionalText(120),
+  focus: focusSchema,
 });
 export type GalleryItem = z.infer<typeof galleryItemSchema>;
 
@@ -61,6 +77,7 @@ export const contentSchema = z.object({
   ctaLabel: optionalText(60),
   heroImageId: z.string().nullable().default(null),
   heroImageAlt: optionalText(200),
+  heroImageFocus: focusSchema,
   agreementLabel: optionalText(60),
   validityText: optionalText(200),
   contactName: optionalText(100),

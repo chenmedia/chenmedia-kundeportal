@@ -43,7 +43,28 @@ export function normalizeCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-/** Visningsform: «K7M2-9XQP». */
+/** Egen kode som administrator velger selv: 6–24 tegn (A–Z og tall), mellomrom og bindestrek teller ikke. */
+export const CUSTOM_CODE_MIN = 6;
+export const CUSTOM_CODE_MAX = 24;
+
+/** Egen kode slik den vises i admin: store bokstaver, mellomrom blir bindestrek («sommer 2027» gir «SOMMER-2027»). */
+export function displayCustomCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[\s-]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+const TRIVIAL_CODES = new Set(["123456", "1234567", "12345678", "123456789", "1234567890", "ABCDEF", "ABC123", "QWERTY", "PASSORD", "PASSWORD", "TILGANG", "TILGANGSKODE", "CHENMEDIA", "KUNDEKODE"]);
+
+/** Gir feilmelding på norsk, eller null hvis den egne koden kan brukes. Adressen (slug) er synlig og kan ikke være kode. */
+export function customCodeProblem(raw: string, slug?: string | null): string | null {
+  if (!/^[A-Za-z0-9 -]+$/.test(raw.trim())) return "Bruk bare bokstaver (A–Z) og tall. Mellomrom og bindestrek er lov, men teller ikke.";
+  const code = normalizeCode(raw);
+  if (code.length < CUSTOM_CODE_MIN || code.length > CUSTOM_CODE_MAX) return `Koden må ha ${CUSTOM_CODE_MIN}–${CUSTOM_CODE_MAX} bokstaver og tall.`;
+  if (new Set(code).size < 3 || TRIVIAL_CODES.has(code)) return "Denne koden er for lett å gjette. Velg en annen.";
+  if (slug && code === normalizeCode(slug)) return "Koden kan ikke være den samme som adressen.";
+  return null;
+}
+
+/** Visningsform for koder vi lager selv: «K7M2-9XQP». */
 export function formatCode(code: string): string {
   return code.length === CODE_LENGTH ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon } from "./Icons";
 
-export interface GalleryImage { id: string; src: string; alt: string; caption: string }
+export interface GalleryImage { id: string; src: string; alt: string; caption: string; position?: string }
 
 /**
  * Galleri med ulik komposisjon etter antall bilder (1 = bred banner, 3 og 5 = ett stort bilde + mindre,
@@ -57,7 +57,7 @@ export function Gallery({ items, title }: { items: GalleryImage[]; title: string
         {items.map((g, i) => (
           <li key={g.id} className={`gallery-item relative min-h-0 overflow-hidden rounded-[20px] border border-line bg-ink ${layout.item(i)}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={g.src} alt={g.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={g.src} alt={g.alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: g.position }} />
             {g.caption && <p className="gallery-caption">{g.caption}</p>}
             <button type="button" className="absolute inset-0 cursor-zoom-in" onClick={() => openAt(i)}
               aria-label={`Forstørr bilde ${i + 1} av ${items.length}${g.caption || g.alt ? `: ${g.caption || g.alt}` : ""}`} />

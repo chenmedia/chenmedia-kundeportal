@@ -366,6 +366,13 @@ test("admin legger inn galleri og pakkebilde, kunden ser dem, og utskriften skju
   await page.getByLabel("Bildetekst (vises i galleriet)").first().fill("Summer Party 2026 · 4 timer");
   await page.getByLabel("Bildetekst (vises i galleriet)").nth(1).fill("Mingling etter programmet");
   await page.getByLabel("Overskrift (valgfritt)").fill("Fra tidligere arrangementer");
+  // Fokuspunkt: første galleribilde flyttes med piltastene, det andre beholder standard
+  const focus = page.getByRole("group", { name: "Galleribilde 1" }).getByRole("slider", { name: "Fokuspunkt" });
+  await focus.focus();
+  await focus.press("ArrowUp");
+  await focus.press("ArrowUp");
+  await focus.press("ArrowRight");
+  await expect(focus).toHaveAttribute("aria-valuetext", "55 % fra venstre, 25 % fra toppen");
   await page.getByLabel("Bilde på pakkekortet (valgfritt)").first().selectOption({ label: "galleri-1.png" });
   await page.getByLabel("Beskrivelse av pakkebildet").fill("Fotograf i arbeid");
 
@@ -381,6 +388,8 @@ test("admin legger inn galleri og pakkebilde, kunden ser dem, og utskriften skju
   const gallery = cust.locator("#galleri");
   await expect(gallery.getByRole("img", { name: "Foredrag på scenen" })).toBeVisible();
   await expect(gallery.getByRole("img", { name: "Mingling etter programmet" })).toBeVisible();
+  await expect(gallery.getByRole("img", { name: "Foredrag på scenen" })).toHaveCSS("object-position", "55% 25%");
+  await expect(gallery.getByRole("img", { name: "Mingling etter programmet" })).toHaveCSS("object-position", "50% 35%");
   // Bildetekster vises i galleriet, og klikk åpner bildet stort med piltaster og Esc
   await expect(gallery.locator(".gallery-caption", { hasText: "Summer Party 2026 · 4 timer" })).toBeVisible();
   const lightbox = cust.getByRole("dialog", { name: "Bildevisning" });
@@ -624,11 +633,25 @@ test("kort lenke med tilgangskode: lenken alene viser ingenting, koden gir tilga
 
   // Ny kode i admin stenger de som brukte den gamle
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Lag ny kode" }).click();
+  await page.getByRole("button", { name: "Lag ny tilfeldig kode" }).click();
   await expect(page.getByText("Ny kode er laget. Den gamle koden virker ikke lenger.")).toBeVisible();
   await expect(page.getByLabel("Tilgangskode")).not.toHaveValue(code);
   await cust.reload();
   await expect(cust.getByRole("heading", { level: 1 })).toHaveText("Skriv inn tilgangskoden");
+
+  // Egen kode: for lett kode avvises, en god kode erstatter den gamle og gir tilgang
+  await page.getByLabel("Egen kode").fill("123456");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Bruk egen kode" }).click();
+  await expect(page.getByText("Denne koden er for lett å gjette. Velg en annen.")).toBeVisible();
+  await page.getByLabel("Egen kode").fill("sommerfest 2027");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Bruk egen kode" }).click();
+  await expect(page.getByText("Koden er byttet. Den gamle koden virker ikke lenger.")).toBeVisible();
+  await expect(page.getByLabel("Tilgangskode")).toHaveValue("SOMMERFEST-2027");
+  await other.getByLabel("Tilgangskode").fill("Sommerfest2027");
+  await other.getByRole("button", { name: "Vis pakker og priser" }).click();
+  await expect(other.getByRole("heading", { level: 1 })).not.toHaveText("Skriv inn tilgangskoden");
 
   // Slått av: den korte lenken gir nøytral 404, og den lange virker alene igjen
   page.once("dialog", (d) => d.accept());

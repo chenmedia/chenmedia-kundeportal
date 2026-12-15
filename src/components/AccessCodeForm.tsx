@@ -50,7 +50,7 @@ export function AccessCodeForm({ slug }: { slug: string }) {
           <input
             id="access-code" ref={input} className="input uppercase tracking-widest" value={code}
             onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-            inputMode="text" maxLength={20} placeholder="XXXX-XXXX" aria-invalid={!!error} aria-describedby={error ? "access-code-error" : undefined}
+            inputMode="text" maxLength={40} aria-invalid={!!error} aria-describedby={error ? "access-code-error" : undefined}
           />
           {error && <p id="access-code-error" role="alert" className="text-sm font-semibold text-err">{error}</p>}
           <button className="btn btn-accent" disabled={sending}>{sending ? "Sjekker …" : "Vis pakker og priser"}</button>
