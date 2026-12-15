@@ -122,6 +122,8 @@ export function InquiryForm(props: Props) {
         setReceipt(data.receipt);
         keyRef.current = crypto.randomUUID();
         setTimeout(() => document.getElementById("foresporsel-heading")?.focus(), 0);
+      } else if (res.status === 409 && data.error === "duplicate") {
+        setServerError(`Du har allerede sendt denne forespørselen${data.reference ? ` (referanse ${data.reference})` : ""}. Endre noe i skjemaet hvis du vil sende en ny.`);
       } else if (res.status === 409) {
         setStale(true);
         setUpdated(false);
@@ -131,6 +133,8 @@ export function InquiryForm(props: Props) {
         setTimeout(() => errorSummary.current?.focus(), 0);
       } else if (res.status === 404) {
         setServerError("Denne siden er ikke lenger tilgjengelig.");
+      } else if (res.status === 429 && data.error === "limit") {
+        setServerError("Det er sendt uvanlig mange forespørsler fra denne siden i dag. Ta kontakt med Chen Media direkte.");
       } else if (res.status === 429) {
         setServerError("Det er sendt for mange forsøk på kort tid. Vent noen minutter og prøv igjen.");
       } else {

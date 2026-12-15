@@ -40,6 +40,11 @@ function details(i: EmailInquiry, s: InquirySnapshot): string {
   ].filter((l): l is string => l !== null).join("\n");
 }
 
+/** Emnefelt på én linje uten kontrolltegn (innsendt tekst skal aldri kunne bryte opp eller forfalske e-posthodet). */
+function oneLine(s: string): string {
+  return s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function buildEmails(inq: EmailInquiry, s: InquirySnapshot, notifyTo: string): Draft[] {
   const body = details(inq, s);
   return [
@@ -47,7 +52,7 @@ export function buildEmails(inq: EmailInquiry, s: InquirySnapshot, notifyTo: str
       type: "team_notification",
       recipient: notifyTo,
       replyTo: inq.contactEmail,
-      subject: `Ny forespørsel fra ${s.customerName}: ${inq.eventName} (${inq.reference})`,
+      subject: oneLine(`Ny forespørsel fra ${s.customerName}: ${inq.eventName} (${inq.reference})`),
       body: `Ny forespørsel fra ${s.customerName}.\n\n${body}`,
     },
     {

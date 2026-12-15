@@ -7,9 +7,12 @@ export function sha256(v: string): string {
   return crypto.createHash("sha256").update(v).digest("hex");
 }
 
-/** Minst 32 kryptografisk tilfeldige byte. */
+/**
+ * Kundelenkens token: 16 kryptografisk tilfeldige byte (128 bit, 22 tegn). Umulig å gjette i praksis, og kort nok til
+ * at lenken er grei å dele. Eldre lenker på 43 tegn virker fortsatt (oppslaget går på hash, ikke lengde).
+ */
 export function generateToken(): string {
-  return crypto.randomBytes(32).toString("base64url");
+  return crypto.randomBytes(16).toString("base64url");
 }
 
 /** Eksempelverdier fra .env.example som aldri skal brukes i drift (alle med tilgang til repoet kjenner dem). */

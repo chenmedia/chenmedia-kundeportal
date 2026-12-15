@@ -33,12 +33,13 @@ describe("tilgangskontroll for kundelenker", () => {
     expect((await resolvePublished(newToken))?.customerId).toBe(customer.id);
   });
 
-  it("tokenet lagres som hash, og råtokenet er minst 32 byte", async () => {
+  it("tokenet lagres som hash, og råtokenet er 16 tilfeldige byte (22 tegn)", async () => {
     const { customer, token } = await makePublished("Hash");
     const row = await db.customer.findUniqueOrThrow({ where: { id: customer.id } });
     expect(row.tokenHash).not.toContain(token);
     expect(row.tokenEnc).not.toContain(token);
-    expect(Buffer.from(token, "base64url").length).toBeGreaterThanOrEqual(32);
+    expect(Buffer.from(token, "base64url").length).toBe(16);
+    expect(token).toHaveLength(22);
   });
 
   it("en kundelenke kan ikke hente bilder for andre kunder eller upubliserte bilder", async () => {
