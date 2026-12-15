@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { formatCalendarDate, formatPackagePrice } from "@/lib/format";
 import { InquirySnapshot } from "@/lib/inquiry";
+import { parseContent } from "@/lib/content";
 import type { Inquiry } from "@prisma/client";
 import { logError } from "./log";
 
@@ -73,6 +74,37 @@ export function buildEmails(inq: EmailInquiry, s: InquirySnapshot, notifyTo: str
         `Du har sendt inn:\n\n${body}\n\nSpørsmål? Kontakt ${s.contactName || "Chen Media"}: ${replyTo}\n\nChen Media`,
     },
   ];
+}
+
+/**
+ * Varsler Chen Media på e-post når en forespørsel ikke lot seg overføre til HubSpot. Med HubSpot koblet til sendes det
+ * ellers ikke noe teamvarsel (HubSpot varsler via oppgaven), så uten dette ville forespørselen ligget uvarslet.
+ * Sendes én gang per forespørsel: finnes det allerede et teamvarsel, gjøres ingenting. Kaster aldri.
+ */
+export async function notifyCrmSyncFailure(inquiryId: string, errorCategory: string): Promise<void> {
+  try {
+    const inquiry = await db.inquiry.findUnique({ where: { id: inquiryId }, include: { version: true, emailJobs: { where: { type: "team_notification" }, select: { id: true } } } });
+    if (!inquiry || inquiry.emailJobs.length > 0) return;
+    const notifyTo = notifyAddress(parseContent(inquiry.version.content).contactEmail);
+    if (!notifyTo) return;
+    const snapshot = JSON.parse(inquiry.snapshot) as InquirySnapshot;
+    const draft = buildEmails(inquiry, snapshot, notifyTo).find((e) => e.type === "team_notification")!;
+    const job = await db.emailJob.create({
+      data: {
+        inquiryId,
+        type: draft.type,
+        recipient: draft.recipient,
+        replyTo: draft.replyTo ?? null,
+        subject: draft.subject,
+        body:
+          `Denne forespørselen ble ikke overført til HubSpot (feilkode ${errorCategory}), så du får varselet på e-post i stedet. ` +
+          `Åpne forespørselen i admin og velg «Synk på nytt» når feilen er rettet.\n\n${draft.body}`,
+      },
+    });
+    await processJob(job.id);
+  } catch (e) {
+    logError("crm.notify", e, { inquiryId });
+  }
 }
 
 const SEND_TIMEOUT_MS = 8000;

@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { appUrl } from "./app-url";
 import { logError } from "./log";
+import { notifyCrmSyncFailure } from "./email";
 import { formatCalendarDate, formatPackagePrice, todayInOslo } from "@/lib/format";
 import { dealPriority } from "@/lib/crm";
 import type { InquirySnapshot } from "@/lib/inquiry";
@@ -299,6 +300,8 @@ export async function processCrmSync(inquiryId: string): Promise<void> {
       where: { id: row.id },
       data: { status: "failed", attempts: { increment: 1 }, errorCategory: category(e), lastAttemptAt: new Date() },
     });
+    // Uten overføring varsler ikke HubSpot noen, så Chen Media får varselet på e-post (én gang per forespørsel).
+    await notifyCrmSyncFailure(inquiryId, category(e));
   }
 }
 

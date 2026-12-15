@@ -243,6 +243,34 @@ describe("HubSpot: overføring", () => {
     expect((await db.crmSync.findUniqueOrThrow({ where: { inquiryId: r.inquiryId } })).dealId).toBe("d-existing");
   });
 
+  it("feilet overføring gir ett teamvarsel på e-post, også når overføringen feiler flere ganger", async () => {
+    enableHubspot();
+    vi.stubEnv("NOTIFY_EMAIL", "varsel@example.com");
+    const hs = fakeHubspot();
+    const { r } = await submit("Varsel Ved Feil AS");
+    const notices = () => db.emailJob.findMany({ where: { inquiryId: r.inquiryId, type: "team_notification" } });
+    expect(await notices()).toHaveLength(0);
+
+    hs.fail = () => 401;
+    await processCrmSync(r.inquiryId);
+    await processCrmSync(r.inquiryId);
+    const jobs = await notices();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].recipient).toBe("varsel@example.com");
+    expect(jobs[0].body).toContain("ikke overført til HubSpot (feilkode http_401)");
+    expect(jobs[0].body).toContain(r.reference);
+    // Svaret fra HubSpot havner aldri i e-posten.
+    expect(jobs[0].body).not.toContain("secret");
+  });
+
+  it("vellykket overføring gir ikke noe teamvarsel på e-post", async () => {
+    enableHubspot();
+    fakeHubspot();
+    const { r } = await submit("Ingen Varsel AS");
+    await processCrmSync(r.inquiryId);
+    expect(await db.emailJob.count({ where: { inquiryId: r.inquiryId, type: "team_notification" } })).toBe(0);
+  });
+
   it("feil midt i lagres uten personopplysninger, og nytt forsøk fortsetter der det stoppet", async () => {
     enableHubspot();
     const hs = fakeHubspot();

@@ -206,6 +206,9 @@ Status flyttes manuelt i HubSpot. Feil lagres per forespørsel (`CrmSync`), vise
    velges med `HUBSPOT_PIPELINE_ID` og `HUBSPOT_STAGE_NEW`.
 4. Migrasjon `0005_crm_sync` må være kjørt mot Supabase først.
 
+**Varsel ved feil.** Feiler overføringen, sender portalen teamvarselet på e-post i stedet (én gang per forespørsel,
+til `NOTIFY_EMAIL` eller kontaktadressen på kundesiden), med feilkoden. Forespørselen blir da aldri liggende uvarslet.
+
 **Personvern.** Personopplysninger sendes bare til kontakten i HubSpot; dealbeskrivelsen inneholder ikke kontaktdata.
 Kontakter meldes ikke på markedsføring. Personvernteksten på kundesiden er tatt ut inntil videre (den nevnte HubSpot
 og oppbevaringsfristen). Automatisk oppbevaringsfrist gjelder bare portalen: det som er overført til HubSpot følges opp og
