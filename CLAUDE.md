@@ -9,6 +9,7 @@ Digitale kundeprislister for eventfoto. Kunden får en hemmelig lenke (`/k/<toke
 - `src/server/` all forretningslogikk og all databasetilgang:
   - `queries.ts` lesemodeller for admin (sider henter data herfra)
   - `customers.ts`, `inquiries.ts` skriving og regler (publisering, innsending, tilgang)
+  - `customer-access.ts` kort kundelenke med tilgangskode (kode, informasjonskapsel, forsøksgrenser)
   - `email.ts`, `storage.ts`, `media.ts`, `supabase-auth.ts` adaptere mot eksterne tjenester
   - `log.ts` feillogging uten personopplysninger. Bruk `logError` i alle serverfeil-stier
 - `src/lib/` ren logikk uten databasetilgang: `content.ts` (innholdsmodell og publiseringskrav), `format.ts` (priser og datoer), `inquiry.ts` (skjema og statuser).
@@ -22,6 +23,10 @@ Digitale kundeprislister for eventfoto. Kunden får en hemmelig lenke (`/k/<toke
 - Kundelenken lagres som SHA-256-hash (pluss kryptert kopi for «Kopier lenke»). Logg aldri tokens, komplette lenker, passord eller skjemadata.
 - Ugyldig, deaktivert og upublisert lenke skal gi identisk nøytral 404.
 - Kunder logger aldri inn. Bare administratorer (Supabase Auth i drift, godkjenningsliste i `AdminUser`).
+- En kunde kan i tillegg ha kort lenke (`/<slug>`) med felles tilgangskode (`src/server/customer-access.ts`). Da krever
+  både den korte og den lange lenken koden, og ingenting om kunden (navn, pakker, priser) skal ut før koden er tastet.
+  Koden lagres som HMAC (pluss kryptert kopi for admin). Logg den aldri. Ukjent, deaktivert og upublisert adresse gir
+  samme nøytrale 404 som ellers.
 
 ## Kommandoer
 

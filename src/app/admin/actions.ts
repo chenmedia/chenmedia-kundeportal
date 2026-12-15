@@ -14,6 +14,7 @@ import { ensureHubspotSetup } from "@/server/hubspot-setup";
 import { contentImageIds, contentSchema, isEmail } from "@/lib/content";
 import { STATUSES } from "@/lib/inquiry";
 import { processJob } from "@/server/email";
+import { clearSlugAccess, rotateAccessCode, setSlugAccess } from "@/server/customer-access";
 import { logError } from "@/server/log";
 
 export interface ActionState { ok?: boolean; message?: string; updatedAt?: string; conflict?: boolean; error?: string; problems?: string[]; fieldErrors?: Record<string, string>; values?: Record<string, string> }
@@ -111,6 +112,43 @@ export async function rotateTokenAction(customerId: string): Promise<ActionState
   } catch (e) {
     logError("customer.rotate-token", e, { customerId });
     return { error: "Kunne ikke generere ny lenke. Sjekk at APP_SECRET er satt." };
+  }
+  revalidatePath(`/admin/kunder/${customerId}`);
+  return { ok: true };
+}
+
+export async function setSlugAccessAction(customerId: string, slug: string): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const r = await setSlugAccess(customerId, slug);
+    if (!r.ok) return { error: r.error };
+  } catch (e) {
+    logError("customer.slug-access", e, { customerId });
+    return { error: "Kunne ikke lagre den korte lenken. Sjekk at APP_SECRET er satt." };
+  }
+  revalidatePath(`/admin/kunder/${customerId}`);
+  return { ok: true };
+}
+
+export async function rotateAccessCodeAction(customerId: string): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await rotateAccessCode(customerId);
+  } catch (e) {
+    logError("customer.rotate-code", e, { customerId });
+    return { error: "Kunne ikke lage ny kode. Sjekk at APP_SECRET er satt." };
+  }
+  revalidatePath(`/admin/kunder/${customerId}`);
+  return { ok: true };
+}
+
+export async function clearSlugAccessAction(customerId: string): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await clearSlugAccess(customerId);
+  } catch (e) {
+    logError("customer.clear-slug-access", e, { customerId });
+    return { error: "Kunne ikke slå av den korte lenken. Prøv igjen." };
   }
   revalidatePath(`/admin/kunder/${customerId}`);
   return { ok: true };

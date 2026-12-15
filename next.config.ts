@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
         ],
       },
       { source: "/k/:path*", headers: privateHeaders },
+      // Korte kundelenker (/<slug>) ligger på rotnivå.
+      { source: "/:slug([a-z0-9-]+)", headers: privateHeaders },
       { source: "/admin/:path*", headers: privateHeaders },
       { source: "/api/:path*", headers: privateHeaders },
     ];

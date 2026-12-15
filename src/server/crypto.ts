@@ -30,6 +30,18 @@ function secretKey(): Buffer {
   return crypto.createHash("sha256").update(s).digest();
 }
 
+/** HMAC-SHA256 med appens hemmelighet. Brukes til tilgangskoder og signerte informasjonskapsler. */
+export function hmacSign(data: string): string {
+  return crypto.createHmac("sha256", secretKey()).update(data).digest("base64url");
+}
+
+/** Sammenligner to tekster uten å lekke hvor de skiller seg. */
+export function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(sha256(a));
+  const y = Buffer.from(sha256(b));
+  return crypto.timingSafeEqual(x, y);
+}
+
 export function encryptText(plain: string): string {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv("aes-256-gcm", secretKey(), iv);

@@ -40,6 +40,11 @@ model Customer {
   contactPhone     String?
   tokenHash        String           @unique
   tokenEnc         String
+  // Kort lenke (/<slug>) med felles tilgangskode. Begge må være satt for at den korte lenken skal virke; da krever
+  // også den lange lenken koden. Koden lagres som HMAC (pluss kryptert kopi for visning i admin).
+  slug             String?          @unique
+  accessCodeHash   String?
+  accessCodeEnc    String?
   // HubSpot-selskapet denne kunden er koblet til (funnet på navn første gang, så gjenbrukt).
   hubspotCompanyId String?
   currentVersionId String?          @unique

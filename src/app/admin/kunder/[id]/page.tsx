@@ -5,6 +5,8 @@ import { requireAdmin } from "@/server/admin-auth";
 import { canonical, emptyContent, parseContent, publishWarnings } from "@/lib/content";
 import { formatDateTime } from "@/lib/format";
 import { getAdminCustomerLink } from "@/server/customers";
+import { getAdminAccess } from "@/server/customer-access";
+import { suggestSlug } from "@/lib/customer-access";
 import { DraftEditor } from "@/components/DraftEditor";
 import { CustomerControls } from "@/components/CustomerControls";
 import { EditorStateProvider } from "@/components/EditorState";
@@ -19,6 +21,7 @@ export default async function CustomerEditPage({ params, searchParams }: { param
   const content = c.draft ? parseContent(c.draft.content) : emptyContent();
   const differs = !c.currentVersion || canonical(content) !== canonical(parseContent(c.currentVersion.content)) || c.name !== c.currentVersion.customerName;
   const link = await getAdminCustomerLink(c.id);
+  const access = await getAdminAccess(c.id);
   const status = !c.active ? "Deaktivert" : c.currentVersion ? "Publisert" : "Ikke publisert";
 
   return (
@@ -55,6 +58,8 @@ export default async function CustomerEditPage({ params, searchParams }: { param
         <CustomerControls
           customerId={c.id}
           link={link}
+          access={access}
+          suggestedSlug={suggestSlug(c.name)}
           active={c.active}
           published={!!c.currentVersion}
           differs={differs}

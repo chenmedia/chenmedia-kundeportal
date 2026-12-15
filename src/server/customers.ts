@@ -161,6 +161,8 @@ export async function resolvePublished(token: string) {
   });
   if (!c || !c.active || !c.currentVersion) return null;
   return {
+    // Satt når kunden har kort lenke med tilgangskode. Da skal siden, bildene og skjemaet kreve koden (se customer-access.ts).
+    access: c.slug && c.accessCodeHash ? { slug: c.slug, codeHash: c.accessCodeHash } : null,
     customerId: c.id,
     customerName: c.currentVersion.customerName,
     version: c.currentVersion,
