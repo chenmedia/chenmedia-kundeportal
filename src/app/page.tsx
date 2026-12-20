@@ -9,8 +9,8 @@ export default function Home() {
         <p className="eyebrow mb-4">Kundeportal</p>
         <h1 className="display text-4xl md:text-6xl max-w-3xl">Pakker og priser fra Chen Media</h1>
         <p className="ingress text-lg mt-6 max-w-xl">
-          Her finner kundene våre sine personlige pakker og priser for eventfoto og film. Du kommer inn med lenken du har
-          fått fra oss. Det finnes ingen innlogging.
+          Her finner du pakkene og prisene dine for eventfoto og film. Siden åpnes med den personlige lenken du har fått
+          fra oss, så du trenger ingen innlogging.
         </p>
         <LinkHelp />
       </section>

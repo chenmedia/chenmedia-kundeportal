@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Item { id: string; eventName: string; customerName: string; createdAt: string }
-interface Snapshot { newCount: number; latest: Item[]; failedEmails?: number }
+interface Snapshot { newCount: number; latest: Item[]; failedEmails?: number; newHelp?: number }
 
 const POLL_MS = 15_000;
 const BASE_TITLE = "Administrasjon | Chen Media";
@@ -26,7 +26,7 @@ export function AdminNav({ initial }: { initial: Snapshot }) {
       const fresh = d.latest.filter((i) => !known.current.has(i.id));
       fresh.forEach((i) => known.current.add(i.id));
       if (fresh.length) setToasts((t) => [...fresh, ...t].slice(0, 3));
-      setSnap({ newCount: d.newCount, latest: d.latest, failedEmails: d.failedEmails ?? 0 });
+      setSnap({ newCount: d.newCount, latest: d.latest, failedEmails: d.failedEmails ?? 0, newHelp: d.newHelp ?? 0 });
     } catch {
       /* nettverksfeil: prøver igjen ved neste runde */
     }
@@ -39,6 +39,11 @@ export function AdminNav({ initial }: { initial: Snapshot }) {
     window.addEventListener("focus", onVisible);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
   }, [poll]);
+
+  // Serveren tegner menyen på nytt etter en handling (f.eks. «Marker som håndtert»): ta inn de nye tellerne med en gang.
+  useEffect(() => {
+    setSnap((s) => ({ ...s, newCount: initial.newCount, failedEmails: initial.failedEmails ?? 0, newHelp: initial.newHelp ?? 0 }));
+  }, [initial.newCount, initial.failedEmails, initial.newHelp]);
 
   useEffect(() => {
     document.title = snap.newCount > 0 ? `(${snap.newCount}) ${BASE_TITLE}` : BASE_TITLE;
@@ -53,6 +58,14 @@ export function AdminNav({ initial }: { initial: Snapshot }) {
           {snap.newCount > 0 && (
             <span className="badge badge-fill ml-2" data-testid="new-count">
               {snap.newCount}<span className="sr-only"> nye</span>
+            </span>
+          )}
+        </Link>
+        <Link className="link" href="/admin/henvendelser">
+          Henvendelser
+          {(snap.newHelp ?? 0) > 0 && (
+            <span className="badge badge-fill ml-2" data-testid="new-help">
+              {snap.newHelp}<span className="sr-only"> nye</span>
             </span>
           )}
         </Link>

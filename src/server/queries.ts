@@ -104,7 +104,14 @@ export const inquiryDetail = (id: string) =>
   db.inquiry.findUnique({ where: { id }, include: { customer: true, version: true, emailJobs: { orderBy: { createdAt: "asc" } }, crmSync: true } });
 
 export const recentEmailJobs = (take = 100) =>
-  db.emailJob.findMany({ orderBy: { createdAt: "desc" }, take, include: { inquiry: { include: { customer: true } } } });
+  db.emailJob.findMany({ orderBy: { createdAt: "desc" }, take, include: { inquiry: { include: { customer: true } }, helpRequest: { select: { id: true, name: true } } } });
+
+/** Nye henvendelser fra hjelpeskjemaet (menyteller). */
+export const newHelpRequestCount = () => db.helpRequest.count({ where: { status: "new" } });
+
+/** Henvendelser fra hjelpeskjemaet, nye først. */
+export const helpRequestList = (take = 200) =>
+  db.helpRequest.findMany({ orderBy: [{ status: "desc" }, { createdAt: "desc" }], take, include: { emailJobs: { select: { id: true, status: true } } } });
 
 export const customerForEditor = (id: string) =>
   db.customer.findUnique({

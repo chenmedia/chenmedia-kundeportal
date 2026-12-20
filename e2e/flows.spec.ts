@@ -75,6 +75,31 @@ test("ugyldig lenke viser nøytral melding uten kundeinfo", async ({ page }) => 
   await expect(page.getByText("OBOS")).toHaveCount(0);
 });
 
+test("ugyldig lenke: kunden ber om hjelp i skjemaet, og admin ser henvendelsen", async ({ page, browser }) => {
+  const res = await page.goto("/k/ugyldig-token-hjelp-hjelp-hjelp-hjelp");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: /chenmedia\.no/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator("#h-err-name")).toBeVisible();
+  await expect(page.getByLabel("Navn")).toBeFocused();
+  await page.getByLabel("Navn").fill("Hjelp Hansen");
+  await page.getByLabel("E-post").fill("hjelp@example.com");
+  await page.getByLabel(/Bedrift eller arrangement/).fill("Julebordet AS");
+  await page.getByLabel(/Melding/).fill("Lenken min virker ikke.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { name: "Takk! Vi har fått beskjeden din." })).toBeFocused();
+
+  const admin = await (await browser.newContext()).newPage();
+  await adminLogin(admin);
+  await expect(admin.getByTestId("new-help")).toHaveText(/1/);
+  await admin.getByRole("link", { name: /Henvendelser/ }).click();
+  await expect(admin.getByRole("heading", { name: /Hjelp Hansen/ })).toBeVisible();
+  await expect(admin.getByText("Lenken min virker ikke.")).toBeVisible();
+  await admin.getByRole("button", { name: "Marker som håndtert" }).click();
+  await expect(admin.getByRole("button", { name: "Marker som ny" })).toBeVisible();
+  await expect(admin.getByTestId("new-help")).toHaveCount(0);
+});
+
 test("admin: utkast er usynlig for kunde til publisering, deretter ny pris på samme lenke", async ({ page, browser }) => {
   const link = await obosLink();
   await adminLogin(page);
