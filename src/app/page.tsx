@@ -1,4 +1,6 @@
 import { Logo, Mark } from "@/components/Logo";
+import { Analytics } from "@/components/Analytics";
+import { HOME_ANALYTICS_PATH } from "@/lib/analytics";
 
 export default function Home() {
   return (
@@ -12,6 +14,7 @@ export default function Home() {
         </p>
         <div className="mt-10"><Mark height={56} /></div>
       </section>
+      <Analytics path={HOME_ANALYTICS_PATH} />
     </main>
   );
 }

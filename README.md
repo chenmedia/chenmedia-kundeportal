@@ -215,6 +215,17 @@ og oppbevaringsfristen). Automatisk oppbevaringsfrist gjelder bare portalen: det
 slettes der. «Slett alt fra en e-postadresse» arkiverer dealene i HubSpot først (og avbryter hvis det feiler), og kan
 valgfritt slette kontakten permanent (GDPR-sletting). Å slette én enkelt forespørsel i admin rører ikke HubSpot.
 
+## Besøksstatistikk
+
+Kundesidene teller besøk med [Vercel Web Analytics](https://vercel.com/docs/analytics) (uten informasjonskapsler, så
+det trengs ikke samtykkebanner). Slå det på under *Analytics* i Vercel-prosjektet og redeploy. Lokalt sendes ingenting.
+
+Hva som sendes: aldri kundelenken (tokenet er en tilgangsnøkkel). Adressen byttes med et sidenavn per kunde,
+`/kunde/<kort adresse>` (eller en adresse laget av kundenavnet), og `/kunde/<kort adresse>/kode` for siden som ber om
+tilgangskoden. Forsiden er `/`. Når en forespørsel sendes, registreres hendelsen `foresporsel-sendt` uten data
+(egne hendelser krever Vercel Pro). Admin og forhåndsvisning spores ikke. Vaskingen skjer i `src/lib/analytics.ts`
+(`redactEvent`), og alt som sendes går gjennom den.
+
 ## Personvern og oppbevaring
 
 Forespørsler inneholder kontaktperson, e-post, telefon og fritekst, og e-postjobbene gjentar de samme opplysningene.
