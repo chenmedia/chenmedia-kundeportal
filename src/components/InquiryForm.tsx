@@ -6,6 +6,8 @@ import { formatCalendarDate, todayInOslo } from "@/lib/format";
 import { inquiryInputSchema, OTHER_PACKAGE } from "@/lib/inquiry";
 import { SELECT_EVENT } from "./form-events";
 import { mailtoHref } from "@/lib/content";
+import { ANALYTICS_EVENTS } from "@/lib/analytics";
+import { trackEvent } from "./Analytics";
 
 interface Props {
   token?: string;
@@ -120,6 +122,7 @@ export function InquiryForm(props: Props) {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         setReceipt(data.receipt);
+        trackEvent(ANALYTICS_EVENTS.inquirySent);
         keyRef.current = crypto.randomUUID();
         setTimeout(() => document.getElementById("foresporsel-heading")?.focus(), 0);
       } else if (res.status === 409 && data.error === "duplicate") {
