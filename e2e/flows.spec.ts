@@ -71,7 +71,7 @@ test("kunde: viser pakker, velger pakke, sender forespørsel og admin ser den", 
 test("ugyldig lenke viser nøytral melding uten kundeinfo", async ({ page }) => {
   const res = await page.goto("/k/ugyldig-token-ugyldig-token-ugyldig");
   expect(res?.status()).toBe(404);
-  await expect(page.getByText("Denne kundesiden er ikke tilgjengelig. Kontakt Chen Media.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Denne kundesiden er ikke tilgjengelig" })).toBeVisible();
   await expect(page.getByText("OBOS")).toHaveCount(0);
 });
 
@@ -659,7 +659,7 @@ test("kort lenke med tilgangskode: lenken alene viser ingenting, koden gir tilga
   await expect(page.getByText("Kort lenke er slått av.")).toBeVisible();
   const gone = await other.goto("/fotoavtale-test");
   expect(gone!.status()).toBe(404);
-  await expect(other.getByText("Denne kundesiden er ikke tilgjengelig. Kontakt Chen Media.")).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Denne kundesiden er ikke tilgjengelig" })).toBeVisible();
   await other.goto(longLink);
   await expect(other.getByRole("heading", { level: 1 })).toHaveText(/Eventfotografering for OBOS/i);
 });
