@@ -26,7 +26,7 @@ const exists = async (id: string) => (await db.inquiry.count({ where: { id } }))
 describe("oppbevaring", () => {
   it("gjør ingenting når fristene ikke er satt", async () => {
     const old = await inquiry({ status: "closed", ageDays: 4000 });
-    expect(await runRetention()).toEqual({ inquiriesDeleted: 0, emailsRedacted: 0 });
+    expect(await runRetention()).toEqual({ inquiriesDeleted: 0, helpRequestsDeleted: 0, emailsRedacted: 0 });
     expect(await exists(old.id)).toBe(true);
   });
 
@@ -100,7 +100,7 @@ describe("cron: oppbevaring", () => {
     expect((await call("Bearer feil")).status).toBe(401);
     const ok = await call("Bearer en-lang-nok-hemmelighet-123");
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ ok: true, inquiriesDeleted: 0, emailsRedacted: 0 });
+    expect(await ok.json()).toEqual({ ok: true, inquiriesDeleted: 0, helpRequestsDeleted: 0, emailsRedacted: 0 });
   });
 });
 
@@ -108,7 +108,7 @@ describe("indekser", () => {
   it("migrasjonen har opprettet indeksene på fremmednøkler og sorteringskolonner", async () => {
     const rows = await db.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE schemaname = 'public'`;
     const names = new Set(rows.map((r) => r.indexname));
-    for (const i of ["Inquiry_customerId_idx", "Inquiry_status_createdAt_idx", "EmailJob_inquiryId_idx", "MediaAsset_customerId_idx", "AdminSession_expiresAt_idx", "RateLimit_windowStart_idx"]) {
+    for (const i of ["Inquiry_customerId_idx", "Inquiry_status_createdAt_idx", "EmailJob_inquiryId_idx", "EmailJob_helpRequestId_idx", "HelpRequest_status_createdAt_idx", "MediaAsset_customerId_idx", "AdminSession_expiresAt_idx", "RateLimit_windowStart_idx"]) {
       expect(names.has(i), i).toBe(true);
     }
   });

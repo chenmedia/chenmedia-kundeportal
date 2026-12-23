@@ -23,7 +23,11 @@ export default async function Outbox() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`badge ${j.status === "local_preview" ? "badge-fill" : ""}`}>{EMAIL_STATUS[j.status] ?? j.status}</span>
                 <span className="text-sm text-muted">{formatDateTime(j.createdAt)} · til {j.recipient}{j.replyTo ? ` · svar til ${j.replyTo}` : ""}</span>
-                <Link className="link text-sm ml-auto" href={`/admin/foresporsler/${j.inquiryId}`}>{j.inquiry.customer.name}: {j.inquiry.reference}</Link>
+                {j.inquiry ? (
+                  <Link className="link text-sm ml-auto" href={`/admin/foresporsler/${j.inquiry.id}`}>{j.inquiry.customer.name}: {j.inquiry.reference}</Link>
+                ) : j.helpRequest ? (
+                  <Link className="link text-sm ml-auto" href="/admin/henvendelser">Henvendelse: {j.helpRequest.name}</Link>
+                ) : null}
               </div>
               <h2 className="title mt-3">{j.subject}</h2>
               <pre className="mt-2 whitespace-pre-wrap text-sm font-body bg-cream/60 rounded-xl p-4 overflow-x-auto">{j.body}</pre>

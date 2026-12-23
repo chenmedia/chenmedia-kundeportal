@@ -9,6 +9,7 @@ Digitale kundeprislister for eventfoto. Kunden får en hemmelig lenke (`/k/<toke
 - `src/server/` all forretningslogikk og all databasetilgang:
   - `queries.ts` lesemodeller for admin (sider henter data herfra)
   - `customers.ts`, `inquiries.ts` skriving og regler (publisering, innsending, tilgang)
+  - `help-requests.ts` hjelpeskjemaet på forsiden og 404-siden (henvendelser, varsel til teamet, aldri e-post til avsender)
   - `customer-access.ts` kort kundelenke med tilgangskode (kode, informasjonskapsel, forsøksgrenser)
   - `email.ts`, `storage.ts`, `media.ts`, `supabase-auth.ts` adaptere mot eksterne tjenester
   - `log.ts` feillogging uten personopplysninger. Bruk `logError` i alle serverfeil-stier

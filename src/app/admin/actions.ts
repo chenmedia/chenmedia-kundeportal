@@ -13,6 +13,8 @@ import { hubspotConfigured, processCrmSync } from "@/server/hubspot";
 import { ensureHubspotSetup } from "@/server/hubspot-setup";
 import { contentImageIds, contentSchema, isEmail } from "@/lib/content";
 import { STATUSES } from "@/lib/inquiry";
+import { HELP_STATUSES } from "@/lib/help-request";
+import { deleteHelpRequest, deleteHelpRequestsByEmail, setHelpRequestStatus } from "@/server/help-requests";
 import { processJob } from "@/server/email";
 import { clearSlugAccess, rotateAccessCode, setCustomAccessCode, setSlugAccess } from "@/server/customer-access";
 import { logError } from "@/server/log";
@@ -280,16 +282,25 @@ export async function deleteByEmailAction(_prev: ActionState, fd: FormData): Pro
   if (!isEmail(email)) return { error: "Skriv en gyldig e-postadresse.", values: { email } };
   if (fd.get("confirm") !== "on") return { error: "Kryss av for å bekrefte at alt fra denne adressen skal slettes.", values: { email } };
   let r: DeleteByEmailResult;
+  let help = 0;
   try {
     r = await deleteInquiriesByEmail(email, { deleteContact: fd.get("deleteContact") === "on" });
+    help = await deleteHelpRequestsByEmail(email);
   } catch (e) {
     logError("inquiry.delete-by-email", e);
     return { error: "Kunne ikke slette. Ingenting er slettet hvis HubSpot ikke svarte. Prøv igjen.", values: { email } };
   }
   const { count } = r;
   revalidatePath("/admin/foresporsler");
+  revalidatePath("/admin/henvendelser");
   revalidatePath("/admin");
-  return { ok: true, message: count === 0 ? "Fant ingen forespørsler fra denne adressen." : `Slettet ${count} ${count === 1 ? "forespørsel" : "forespørsler"} med tilhørende e-postjobber.${r.archivedDeals ? ` Arkiverte ${r.archivedDeals} ${r.archivedDeals === 1 ? "deal" : "dealer"} i HubSpot.` : ""}${r.contactDeleted ? " Kontakten er slettet i HubSpot." : ""}` };
+  const parts = [
+    count === 0 ? "Fant ingen forespørsler fra denne adressen." : `Slettet ${count} ${count === 1 ? "forespørsel" : "forespørsler"} med tilhørende e-postjobber.`,
+    help > 0 ? `Slettet ${help} ${help === 1 ? "henvendelse" : "henvendelser"} fra hjelpeskjemaet.` : null,
+    r.archivedDeals ? `Arkiverte ${r.archivedDeals} ${r.archivedDeals === 1 ? "deal" : "dealer"} i HubSpot.` : null,
+    r.contactDeleted ? "Kontakten er slettet i HubSpot." : null,
+  ];
+  return { ok: true, message: parts.filter(Boolean).join(" ") };
 }
 
 export async function restoreVersionAction(customerId: string, versionNumber: number): Promise<void> {
@@ -298,4 +309,36 @@ export async function restoreVersionAction(customerId: string, versionNumber: nu
   if (!(await restoreVersionAsDraft(customerId, versionNumber))) return;
   revalidatePath(`/admin/kunder/${customerId}`);
   redirect(`/admin/kunder/${customerId}?gjenopprettet=${versionNumber}`);
+}
+
+export async function setHelpRequestStatusAction(id: string, status: string): Promise<void> {
+  await requireAdmin();
+  if (!HELP_STATUSES.includes(status)) return;
+  try {
+    await setHelpRequestStatus(id, status);
+  } catch (e) {
+    logError("help.status", e, { helpRequestId: id });
+  }
+  revalidatePath("/admin/henvendelser");
+}
+
+export async function deleteHelpRequestAction(id: string): Promise<void> {
+  await requireAdmin();
+  try {
+    await deleteHelpRequest(id);
+  } catch (e) {
+    logError("help.delete", e, { helpRequestId: id });
+  }
+  revalidatePath("/admin/henvendelser");
+}
+
+export async function retryHelpEmailAction(jobId: string): Promise<void> {
+  await requireAdmin();
+  try {
+    await processJob(jobId);
+  } catch (e) {
+    logError("email.retry", e, { jobId });
+  }
+  revalidatePath("/admin/henvendelser");
+  revalidatePath("/admin");
 }

@@ -4,7 +4,8 @@ import { db } from "./db";
  * Oppbevaring av personopplysninger (kontaktperson, e-post, telefon og fritekst i forespørsler).
  * Begge reglene er valgfrie og av som standard: bestem fristene, og sett miljøvariablene, før noe slettes.
  *
- * - INQUIRY_RETENTION_MONTHS: avsluttede forespørsler (status «Avsluttet») slettes når de ikke er endret på så mange måneder.
+ * - INQUIRY_RETENTION_MONTHS: avsluttede forespørsler (status «Avsluttet») og håndterte henvendelser fra hjelpeskjemaet
+ *   slettes når de ikke er endret på så mange måneder.
  * - EMAIL_BODY_RETENTION_DAYS: innholdet i sendte e-poster (som gjentar alle opplysningene) tømmes etter så mange dager.
  */
 function positiveInt(name: string, max: number): number | null {
@@ -17,8 +18,9 @@ export const emailBodyRetentionDays = () => positiveInt("EMAIL_BODY_RETENTION_DA
 
 export const REDACTED = "(innholdet er slettet etter oppbevaringsfristen)";
 
-export async function runRetention(now: Date = new Date()): Promise<{ inquiriesDeleted: number; emailsRedacted: number }> {
+export async function runRetention(now: Date = new Date()): Promise<{ inquiriesDeleted: number; helpRequestsDeleted: number; emailsRedacted: number }> {
   let inquiriesDeleted = 0;
+  let helpRequestsDeleted = 0;
   let emailsRedacted = 0;
 
   const months = inquiryRetentionMonths();
@@ -27,6 +29,7 @@ export async function runRetention(now: Date = new Date()): Promise<{ inquiriesD
     cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
     // E-postjobbene slettes med forespørselen (cascade).
     inquiriesDeleted = (await db.inquiry.deleteMany({ where: { status: "closed", updatedAt: { lt: cutoff } } })).count;
+    helpRequestsDeleted = (await db.helpRequest.deleteMany({ where: { status: "handled", updatedAt: { lt: cutoff } } })).count;
   }
 
   const days = emailBodyRetentionDays();
@@ -40,5 +43,5 @@ export async function runRetention(now: Date = new Date()): Promise<{ inquiriesD
     emailsRedacted = receipts.count + others.count;
   }
 
-  return { inquiriesDeleted, emailsRedacted };
+  return { inquiriesDeleted, helpRequestsDeleted, emailsRedacted };
 }
